@@ -46,6 +46,24 @@ jobs:
           python -m pip install --upgrade pip setuptools
           pip install -e ".[dev,all]"
 
+      - name: Check uv.lock matches pyproject.toml
+        # pyproject.toml and uv.lock are two independent surfaces and
+        # nothing compared them. This job installs with pip and never
+        # reads the lock, so a lock contradicting pyproject passed every
+        # check: #49, #50 and #52 each edited pyproject alone and merged
+        # green, and #63 existed only to clean up after them.
+        #
+        # It cannot be caught locally either -- `uv run`, which CLAUDE.md
+        # tells developers to use, re-locks silently and swaps the
+        # installed versions underneath, so the drift shows up as an
+        # unexplained uv.lock edit in `git status` rather than an error.
+        #
+        # Runs before ruff/mypy/pytest: drift is knowable in milliseconds
+        # and should not cost a full matrix run to report. Three times
+        # over the matrix is redundant, but cheaper than a second job
+        # with its own checkout and Python setup.
+        run: uv lock --check
+
       - name: Lint with ruff
         run: ruff check .
 

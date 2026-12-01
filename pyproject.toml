@@ -42,6 +42,10 @@ dev = [
     "mypy>=2.1.0",
     "pip-audit>=2.10.1",  # L-4: CVE scanning for dependencies
     "freezegun>=1.5",  # v5.14: pin wall clock in May-2026-anchored tests
+    # v5.45: supplies `uv lock --check` in CI. Exact-pinned like ruff -- a
+    # floating uv would make the gate's verdict depend on when CI ran, and a
+    # gate whose failures are not reproducible gets switched off.
+    "uv==0.12.3",
 ]
 openai = ["openai>=1.0"]
 # Lower bound clears PYSEC-2026-3481/3482/3483. Upper bound is load-bearing:

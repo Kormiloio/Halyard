@@ -2132,6 +2132,39 @@ layers must read from this local source of truth; they do not replace it.
       Known property, now visible rather than hidden: past 100% the stage
       carries no information — 21 sessions and 107 read identically.
 
+    - **v5.45 — nothing compared the lockfile to the project it locks:**
+      `pyproject.toml` and `uv.lock` are two independent surfaces and no
+      gate compared them. CI installs with `pip install -e ".[dev,all]"`
+      and never reads the lock, so a lock contradicting pyproject passed
+      every check the project has. Not hypothetical: every Python bump in
+      the December 1 Dependabot batch edited pyproject alone — #49
+      (rich), #50 (textual), #52 (anthropic) — and all three merged green
+      with the lock left behind. #63 existed solely to clean that up, and
+      was written because someone looked, not because anything failed;
+      #65 (ruff) reproduced it an hour later and would have merged drifted
+      had an unrelated lint failure not forced a read of the diff. The
+      local surface hides it rather than showing it: `uv run`, which
+      `CLAUDE.md` tells developers to use, re-locks silently — measured, it
+      rewrote `uv.lock` and swapped the installed ruff with no prompt, so
+      the drift presents as an unexplained `uv.lock` edit in `git status`
+      rather than an error. Fix is one step, `uv lock --check`, placed
+      after the install and ahead of ruff/mypy/pytest so drift fails in
+      milliseconds instead of after a full matrix run; `uv==0.12.3` joins
+      the `dev` extra to supply it, exact-pinned like `ruff` rather than
+      adding `astral-sh/setup-uv` as a fourth third-party action to a
+      workflow that SHA-pins the three it has. Deliberately *not* done:
+      making CI install from the lock (`uv sync`), which is the durable
+      one-surface fix but changes what every job resolves and cuts across
+      v5.30's `[dev,all]` audit decision. Scope recorded honestly — the
+      gate proves the lock is consistent with pyproject, not that CI
+      tested what the lock describes. Spec in
+      `openspec/changes/v5.45-nothing-checked-the-lock/`.
+      **Status: done; 2010 tests passing** (+0 — the gate is a CI step, not
+      a test). Verified by reproducing the exact failure: pyproject moved
+      to `ruff==0.17.5` against a lock at `0.17.6` exits 1 with `The
+      lockfile at uv.lock needs to be updated`, and a pip-installed
+      `uv==0.12.3` runs the check from a clean venv.
+
 ## Deferred or gated
 
 - **v3.0 outcome graph** — code-complete (see roadmap entry 54). The only
