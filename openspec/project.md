@@ -2170,6 +2170,39 @@ layers must read from this local source of truth; they do not replace it.
       so it has to be audited when chosen; the mechanism that caught it is
       v5.30's `[dev,all]` install, added for exactly this class.
 
+    - **v5.46 — CI tested a dependency set nobody had pinned:** v5.45 made
+      `uv.lock` agree with `pyproject.toml` but nothing *used* the lock —
+      `lint-and-test` installed with `pip install -e ".[dev,all]"`, which
+      re-resolves every dependency at job time. Measured from one commit,
+      **50 of 92 packages differed** between the pip-resolved and locked
+      sets (openai 3.61.0 vs 3.8.0, starlette 1.10.0 vs 1.6.0,
+      python-dateutil 4.0.0 vs 2.9.0.post0), with different transitive
+      shapes — `python-dateutil` 4.0 dropped `six`, so the environments
+      disagreed about which packages exist at all. Every green tick this
+      project has merged referred to versions no manifest pinned. Sharper
+      still: Dependabot raises its advisories against `uv.lock` (all 21
+      cleared on December 1 were), while `pip-audit` inspected the fresh
+      resolution — so the two security surfaces disagreed by construction,
+      and an advisory could sit open against the lock while CI's own audit
+      reported clean. That is the v5.30 shape, not tidiness. `lint-and-test`
+      now bootstraps uv at the version read from pyproject (not hard-coded,
+      which would recreate v5.45's defect in a new file; `StopIteration` and
+      a non-zero exit if the pin ever vanishes — verified), runs
+      `uv sync --all-extras --locked`, and drives every tool through
+      `uv run`. `--all-extras` composes identically to `[dev,all]`, so the
+      v5.30 audit surface is preserved package-for-package. The `setuptools`
+      upgrade for PYSEC-2026-3447 is gone with the pip step: a uv venv has
+      no setuptools at all. Deliberately *not* done: making `test-windows`
+      consistent — it keeps `pip install -e ".[dev]"` as the project's
+      fresh-resolution canary, since pinning CI to the lock gives up the
+      early warning that a new upstream release has broken us, and the two
+      jobs now prove different things on purpose. Spec in
+      `openspec/changes/v5.46-ci-never-read-the-lock/`.
+      **Status: done; 2010 tests passing** (+0 — a CI change, not a test).
+      Verified by running the migrated sequence locally end to end: lock
+      check, locked sync, ruff, mypy, `2010 passed` under coverage, and
+      `pip-audit` clean against the locked set.
+
 ## Deferred or gated
 
 - **v3.0 outcome graph** — code-complete (see roadmap entry 54). The only

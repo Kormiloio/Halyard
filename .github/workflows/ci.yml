@@ -24,74 +24,96 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install dependencies
-        # setuptools is upgraded alongside pip because the 3.11 runner
-        # image ships 79.0.1, which carries PYSEC-2026-3447 (fixed in
-        # 83.0.0). The audit step below inspects the environment in
-        # place, so a stale build-time setuptools fails CI on 3.11 even
-        # though halyard neither depends on nor imports it. Pinning it in
-        # pyproject would be wrong — it is a runner artifact, not a
-        # project dependency. Only this job needs it; test-windows does
-        # not audit.
+      - name: Install uv at the version pinned in pyproject
+        # uv cannot come from the lock it is about to install, so something
+        # outside the lock has to supply it. That version is read from
+        # pyproject rather than written here: two places holding one fact is
+        # exactly the defect v5.45 closed, and hard-coding it in this file
+        # would reintroduce it one change later in a new location.
         #
-        # `[all]` is installed alongside `[dev]` so the audit step sees
-        # the optional dependency surface. Until v5.30 this was `[dev]`
-        # only, so pip-audit never saw the `mcp` extra or anything under
-        # it — mcp, starlette, cryptography, pyjwt, python-multipart,
-        # msgpack — i.e. exactly the packages behind the Hub's
-        # network-facing code. 27 advisories sat open there while CI
-        # reported the dependency audit green. The clean no-extras
-        # install path stays covered by install-test.yml.
+        # If the pin is ever removed, next() raises StopIteration and the
+        # assignment exits non-zero under `bash -e` -- a bootstrap that
+        # quietly fell back to latest would undo the determinism this job
+        # exists to get.
         run: |
-          python -m pip install --upgrade pip setuptools
-          pip install -e ".[dev,all]"
+          python -m pip install --upgrade pip
+          UV_PIN=$(python - <<'PY'
+          import tomllib
+          dev = tomllib.load(open("pyproject.toml", "rb"))["project"]["optional-dependencies"]["dev"]
+          print(next(r for r in dev if r.startswith("uv==")))
+          PY
+          )
+          echo "Bootstrapping $UV_PIN"
+          python -m pip install "$UV_PIN"
 
       - name: Check uv.lock matches pyproject.toml
-        # pyproject.toml and uv.lock are two independent surfaces and
-        # nothing compared them. This job installs with pip and never
-        # reads the lock, so a lock contradicting pyproject passed every
-        # check: #49, #50 and #52 each edited pyproject alone and merged
-        # green, and #63 existed only to clean up after them.
-        #
-        # It cannot be caught locally either -- `uv run`, which CLAUDE.md
-        # tells developers to use, re-locks silently and swaps the
-        # installed versions underneath, so the drift shows up as an
-        # unexplained uv.lock edit in `git status` rather than an error.
-        #
-        # Runs before ruff/mypy/pytest: drift is knowable in milliseconds
-        # and should not cost a full matrix run to report. Three times
-        # over the matrix is redundant, but cheaper than a second job
-        # with its own checkout and Python setup.
+        # v5.45. `uv sync --locked` below subsumes this, but it stays, and
+        # stays first: it names the failure (a stale lock reads as an
+        # install problem from inside the sync step), and it does not depend
+        # on one flag in one invocation staying put. 3ms for a check that
+        # survives an edit to the line below.
         run: uv lock --check
 
+      - name: Install dependencies from the lock
+        # v5.46: was `pip install -e ".[dev,all]"`, which re-resolved every
+        # dependency at job time -- 50 of 92 packages differed from the lock,
+        # with different transitive shapes (six vs tzdata). CI reported green
+        # on a set no manifest pinned, while Dependabot raised its advisories
+        # against uv.lock, so the two security surfaces disagreed by
+        # construction.
+        #
+        # `--all-extras` composes identically to the old `[dev,all]`: the
+        # extras are dev, openai, mcp and all, where all is openai + mcp. The
+        # v5.30 audit surface (mcp, starlette, cryptography, pyjwt,
+        # python-multipart, msgpack) is preserved package-for-package; only
+        # the versions change, from freshly-resolved to locked.
+        #
+        # The old step also upgraded setuptools, for PYSEC-2026-3447 on the
+        # 3.11 runner image. A uv venv has no setuptools at all, so the
+        # advisory cannot apply and the workaround is gone with it. pip is
+        # present only as a pip-audit dependency, which means it arrives
+        # pinned by the lock and audited like everything else.
+        run: uv sync --all-extras --locked
+
       - name: Lint with ruff
-        run: ruff check .
+        run: uv run ruff check .
 
       - name: Format check with ruff
-        run: ruff format --check .
+        run: uv run ruff format --check .
 
       - name: Type-check with mypy
-        run: mypy src
+        run: uv run mypy src
 
       - name: Test with pytest
-        run: pytest --cov=halyard --cov-report=term-missing
+        run: uv run pytest --cov=halyard --cov-report=term-missing
 
       - name: Audit dependencies for known CVEs
-        # Audit the installed environment directly. The previous form
-        # (`--requirement <(pip freeze)`) drove pip-audit into its
-        # ephemeral-venv mode, where `pip freeze`'s rendering of an
-        # editable install as `halyard @ git+https://...` made
-        # --skip-editable miss it; pip-audit then tried to clone that
-        # URL into the sandbox and failed on non-interactive auth.
-        # Inspecting the current env in place avoids the re-resolution
-        # entirely; --skip-editable still skips the local halyard.
-        run: pip-audit --skip-editable
+        # Audits the locked set now, not a fresh resolution. That is the
+        # point: Dependabot's advisories are raised against uv.lock, so this
+        # and the alerts finally read the same versions. Expect it to fail
+        # more often -- locked versions are older by construction, and a
+        # pinned dependency with a known advisory is a real finding that the
+        # previous arrangement hid behind a resolution nobody shipped.
+        #
+        # --skip-editable still skips the local halyard: uv installs the root
+        # project editable, same as `pip install -e .` did.
+        run: uv run pip-audit --skip-editable
 
   # Real-Windows coverage for the platform-specific file-locking path
   # (_acquire_read_lock / _release_read_lock — the v5.9 read-lock crash site).
   # Runs only the suite; lint/format/mypy/audit are platform-independent and
   # stay on ubuntu above. Required since v5.12 iter 2 (encoding + LF + EACCES
   # + hook/copilot path fixes brought it from 60+ failures to green).
+  #
+  # v5.46: this job deliberately keeps `pip install -e ".[dev]"` rather than
+  # installing from the lock, and is the project's fresh-resolution canary.
+  # Resolving at job time is what notices that a brand-new upstream release
+  # breaks us, days before any bump lands -- a property lint-and-test had by
+  # accident and gave up when it pinned itself to uv.lock. Keeping it here
+  # costs nothing and means the two jobs prove different things: ubuntu that
+  # the locked set is good, windows that current releases have not broken us.
+  # Do not "make this consistent" with the job above without replacing the
+  # canary somewhere else.
   test-windows:
     runs-on: windows-latest
     strategy:
