@@ -65,7 +65,7 @@ error: The lockfile at `uv.lock` needs to be updated, but `--check` was provided
 exit 1
 ```
 
-`uv==0.12.3` joins the `dev` extra to supply it. That follows how `ruff` is
+`uv==0.13.10` joins the `dev` extra to supply it. That follows how `ruff` is
 already handled — an exact pin, carried in the lock, visible to Dependabot
 for future bumps — rather than adding `astral-sh/setup-uv`, which would be a
 fourth third-party action in a workflow whose header explains that each

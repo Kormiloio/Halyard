@@ -44,8 +44,10 @@ dev = [
     "freezegun>=1.5",  # v5.14: pin wall clock in May-2026-anchored tests
     # v5.45: supplies `uv lock --check` in CI. Exact-pinned like ruff -- a
     # floating uv would make the gate's verdict depend on when CI ran, and a
-    # gate whose failures are not reproducible gets switched off.
-    "uv==0.12.3",
+    # gate whose failures are not reproducible gets switched off. Not 0.12.3
+    # (the author's local version): it carries PYSEC-2026-4321, and the audit
+    # step caught it. A pin is a supply-chain decision, not a convenience.
+    "uv==0.13.10",
 ]
 openai = ["openai>=1.0"]
 # Lower bound clears PYSEC-2026-3481/3482/3483. Upper bound is load-bearing:

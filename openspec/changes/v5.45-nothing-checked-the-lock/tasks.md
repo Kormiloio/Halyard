@@ -2,7 +2,7 @@
 
 ## Code
 
-- [x] `uv==0.12.3` in the `dev` extra of `pyproject.toml`, exact-pinned the
+- [x] `uv==0.13.10` in the `dev` extra of `pyproject.toml`, exact-pinned the
       way `ruff` is. Not `astral-sh/setup-uv` — a fourth third-party action
       in a workflow that SHA-pins the three it has, to run a file
       comparison.
@@ -22,6 +22,14 @@
 - [x] **`uv run` was confirmed to hide the drift locally**, which is the
       reason a CI gate is the right placement: it rewrote `uv.lock` and
       swapped the installed ruff with no prompt.
+- [x] **The pinned uv is itself clean.** The first pin, `0.12.3`, carried
+      PYSEC-2026-4321 and `pip-audit` failed the 3.13 job on it. Corrected
+      to `0.13.10` and verified under `pip-audit` in an isolated venv
+      *before* committing. Design amended: an exact pin means owning that
+      version's advisories.
+- [x] **No lock-format drift across the pin.** `uv.lock` written by 0.12.3,
+      checked by 0.13.10 → `Resolved 98 packages`, exit 0. The design's
+      unreproducible-failure worry is absent, tested not assumed.
 - [ ] CI green on the PR, including the new step on all three Pythons.
 
 ## Gates

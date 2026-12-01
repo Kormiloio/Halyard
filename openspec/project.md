@@ -2149,7 +2149,7 @@ layers must read from this local source of truth; they do not replace it.
       the drift presents as an unexplained `uv.lock` edit in `git status`
       rather than an error. Fix is one step, `uv lock --check`, placed
       after the install and ahead of ruff/mypy/pytest so drift fails in
-      milliseconds instead of after a full matrix run; `uv==0.12.3` joins
+      milliseconds instead of after a full matrix run; `uv==0.13.10` joins
       the `dev` extra to supply it, exact-pinned like `ruff` rather than
       adding `astral-sh/setup-uv` as a fourth third-party action to a
       workflow that SHA-pins the three it has. Deliberately *not* done:
@@ -2163,7 +2163,12 @@ layers must read from this local source of truth; they do not replace it.
       a test). Verified by reproducing the exact failure: pyproject moved
       to `ruff==0.17.5` against a lock at `0.17.6` exits 1 with `The
       lockfile at uv.lock needs to be updated`, and a pip-installed
-      `uv==0.12.3` runs the check from a clean venv.
+      `uv==0.13.10` runs the check from a clean venv. One correction caught
+      by CI, not review: the pin was first `0.12.3` — the author's local
+      version — which carries PYSEC-2026-4321, and `pip-audit` failed the
+      3.13 job on it. An exact pin means owning that version's advisories,
+      so it has to be audited when chosen; the mechanism that caught it is
+      v5.30's `[dev,all]` install, added for exactly this class.
 
 ## Deferred or gated
 
