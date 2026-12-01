@@ -5,6 +5,18 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # mcp 2.x renamed FastMCP to MCPServer. mcp_server.py imports
+      # mcp.server.fastmcp, so a 2.x resolution kills the server on import --
+      # and cli_mcp reported that ModuleNotFoundError as "the MCP SDK is not
+      # installed", sending users to reinstall an extra they already had. The
+      # `mcp>=1.28.1,<2` pin and tests/test_v530_audit_surface.py are the fix;
+      # PR #51 proposed undoing it and was closed for that reason.
+      #
+      # 1.x updates, security ones included, still come through. Lift this
+      # together with the pin, once mcp_server.py is ported to the 2.x API.
+      - dependency-name: mcp
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
