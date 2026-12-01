@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,6 +17,28 @@ _THIS_MONTH = datetime.now()
 _LAST_MONTH = datetime(_THIS_MONTH.year, _THIS_MONTH.month - 1 if _THIS_MONTH.month > 1 else 12, 15)
 
 
+def _bounds(month: datetime) -> tuple[datetime, datetime]:
+    """A finished one-hour session inside `month`, never dated in the future.
+
+    `ai_log` drops future-dated rows — a genuine turn cannot start in the
+    future (v2.54). Pinning the fixture to day 1 at 10:00 therefore produced
+    a session the loader silently discarded whenever the clock read earlier
+    than 10:00 on the first of the month, and the report then showed nothing.
+
+    CI runs in UTC, so this failed every month-end for the hours between UTC
+    rolling over and 10:00 UTC, on every branch at once. It is a test-fixture
+    bug, not a defect in the report.
+    """
+    start = month.replace(day=1, hour=10, minute=0, second=0, microsecond=0)
+    end = start + timedelta(hours=1)
+    now = datetime.now()
+    if end > now:
+        end = now.replace(second=0, microsecond=0)
+        floor = month.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        start = max(floor, end - timedelta(hours=1))
+    return start, end
+
+
 def _s(
     *,
     project: str | None = None,
@@ -25,9 +47,10 @@ def _s(
     month: datetime = _THIS_MONTH,
     client_surface: str | None = None,
 ) -> AiSession:
+    start, end = _bounds(month)
     return AiSession(
-        start=month.replace(day=1, hour=10),
-        end=month.replace(day=1, hour=11),
+        start=start,
+        end=end,
         tool="claude-code",
         model=model,
         input_tokens=10000,
