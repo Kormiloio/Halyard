@@ -168,9 +168,10 @@ def register(app: typer.Typer) -> None:
 
         if active.timeclock is None or not active.timeclock.exists():
             console.print("[bold red]Error:[/] Active timer has no valid timeclock path.")
+            from halyard.ai_log import atomic_unlink
             from halyard.reports import _HALYARD_ACTIVE
 
-            _HALYARD_ACTIVE.unlink(missing_ok=True)
+            atomic_unlink(_HALYARD_ACTIVE)
             raise typer.Exit(code=1)
 
         slug = active.slug

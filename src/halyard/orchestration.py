@@ -20,6 +20,7 @@ from halyard.ai_log import (
     _log_error,
     append_session,
     assign_unattributed_sessions,
+    atomic_unlink,
     backfill_window,
     confirm_session_attributions,
     find_project_dir,
@@ -183,7 +184,7 @@ def _stop_timer_local(project_dir: Path) -> StopResult:
     timeclock = active.timeclock
     if timeclock is None or not timeclock.exists():
         # Active file is stale — clean it up
-        _reports_mod._HALYARD_ACTIVE.unlink(missing_ok=True)
+        atomic_unlink(_reports_mod._HALYARD_ACTIVE)
         return StopResult(was_running=False)
 
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -200,7 +201,7 @@ def _stop_timer_local(project_dir: Path) -> StopResult:
         if _reports_mod._HALYARD_ACTIVE.exists():
             f.write(f"o {ts}\n")
             # v2.17 task 5.6: unlink active-timer file inside the lock
-            _reports_mod._HALYARD_ACTIVE.unlink(missing_ok=True)
+            atomic_unlink(_reports_mod._HALYARD_ACTIVE)
             wrote_clockout = True
 
     if not wrote_clockout:

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from halyard.ai_log import atomic_replace, read_active_project
+from halyard.ai_log import atomic_replace, atomic_unlink, read_active_project
 
 # ---------------------------------------------------------------------------
 # Gap 2: Concurrent write simulation
@@ -156,3 +156,60 @@ def test_active_file_with_only_other_fields_returns_none(
     active.write_text("timeclock=/some/path\nstarted=2026-05-08 10:00:00\n", encoding="utf-8")
 
     assert read_active_project() is None
+
+
+# ---------------------------------------------------------------------------
+# atomic_unlink — the same sharing violation, by a different route
+# ---------------------------------------------------------------------------
+
+
+def test_atomic_unlink_removes_the_file(tmp_path: Path) -> None:
+    target = tmp_path / "active"
+    target.write_text("x", encoding="utf-8")
+    atomic_unlink(target)
+    assert not target.exists()
+
+
+def test_atomic_unlink_is_missing_ok(tmp_path: Path) -> None:
+    atomic_unlink(tmp_path / "never-existed")
+
+
+def test_atomic_unlink_retries_a_sharing_violation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows raises WinError 32 when another handle is open. POSIX does not.
+
+    Simulated rather than reproduced: on POSIX `unlink` succeeds regardless of
+    open handles, so the retry path cannot be reached natively here. CI on
+    Windows is where this failed.
+    """
+    calls = {"n": 0}
+    real = Path.unlink
+
+    def flaky(self: Path, missing_ok: bool = False) -> None:
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(
+                32, "The process cannot access the file because it is being used by another process"
+            )
+        real(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", flaky)
+    target = tmp_path / "active"
+    target.write_text("x", encoding="utf-8")
+
+    atomic_unlink(target)
+
+    assert calls["n"] == 3, "should have retried twice before succeeding"
+    assert not target.exists()
+
+
+def test_atomic_unlink_gives_up_and_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A permanent permission error must surface, not be swallowed."""
+
+    def always(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(32, "still locked")
+
+    monkeypatch.setattr(Path, "unlink", always)
+    with pytest.raises(PermissionError):
+        atomic_unlink(tmp_path / "active", attempts=3)
