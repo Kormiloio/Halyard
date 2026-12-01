@@ -2132,6 +2132,44 @@ layers must read from this local source of truth; they do not replace it.
       Known property, now visible rather than hidden: past 100% the stage
       carries no information — 21 sessions and 107 read identically.
 
+    - **December 1 dependency sweep (maintenance; no changeset):**
+      recorded here because v5.45 and v5.46 both argue from it, and the
+      roadmap otherwise jumps from v5.44 to a change whose evidence is
+      thirteen invisible PRs. Nine Dependabot PRs triaged (#48–#55, #65),
+      seven merged: three pyproject bound widenings (#49 rich `<16`, #50
+      textual `<9.0`, #52 anthropic — which Dependabot rebuilt on rebase,
+      so it landed as `<3.0` rather than the `<2.0` its title advertised),
+      three SHA-pin bumps for GitHub Actions (#53, #54, #55), and #65
+      below. Two closed with written reasons: #48 (ruff 0.15.12 → 0.16.6)
+      superseded by #62, and **#51**, which proposed widening `mcp` to
+      admit 2.x — rejected on evidence rather than instinct, by resolving
+      it in a worktree and running the suite: exactly one failure,
+      `tests/test_v530_audit_surface.py`, the guard v5.30 added after mcp
+      2.x's FastMCP → MCPServer rename killed `halyard mcp` on import. That
+      decision was then made durable in `.github/dependabot.yml` (#64), so
+      it does not have to be re-derived from scratch next quarter.
+
+      Four follow-ups of our own. #61 bumped four locked packages and
+      cleared all **21 open advisories to zero**. #62 took ruff 0.16.6 with
+      `extend-exclude = ["*.md"]`: 0.16 began formatting Python inside
+      Markdown, pulling 578 files into `ruff format` scope and flagging 35
+      — every one a doc or an archived openspec change, none of them
+      shipped code, and reformatting samples inside historical spec records
+      rewrites the record for no gain. #63 aligned `uv.lock` with the
+      bounds #49/#50/#52 had widened. #64 added the mcp ignore rule. And
+      Dependabot's #65 (ruff 0.17.6) merged only after fixing what its
+      widened SIM102 caught — a real `elif` with a lone `if` in
+      `collectors/codex_app.py` — and bringing the lock along with it.
+
+      Two things this surfaced are the whole subject of v5.45 and v5.46:
+      every Python bump edited `pyproject.toml` alone and left `uv.lock`
+      behind (#63 exists only because someone looked), and CI never read
+      the lock at all. No changeset was written for any of the thirteen at
+      the time — defensible for a version bump, less so for #62 and #64,
+      which encoded decisions rather than moving a number. Both are
+      documented where the tooling reads them, which is why they survived;
+      this entry is the roadmap catching up.
+
     - **v5.45 — nothing compared the lockfile to the project it locks:**
       `pyproject.toml` and `uv.lock` are two independent surfaces and no
       gate compared them. CI installs with `pip install -e ".[dev,all]"`
