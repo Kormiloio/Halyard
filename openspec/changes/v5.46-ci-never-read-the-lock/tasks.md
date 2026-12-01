@@ -29,7 +29,23 @@
       `"editable": true`).
 - [x] **The bootstrap fails loudly** if the pin is removed —
       `StopIteration`, non-zero exit, not a silent fall back to latest.
-- [ ] CI green, with evidence each migrated step ran.
+- [x] **CI green, with evidence it installed the locked set** — not
+      inferred from a green tick, which a job re-resolving freshly would
+      also produce. From the 3.12 job log on `4c1c5e0`:
+      `Bootstrapping uv==0.13.10`, `Resolved 98 packages` twice (check +
+      sync), `Installed 94 packages`, and the installed versions are the
+      locked ones, not what pip would have picked:
+
+      ```
+      + openai==3.8.0            (pip resolves 3.61.0)
+      + starlette==1.6.0         (pip resolves 1.10.0)
+      + python-dateutil==2.9.0.post0  (pip resolves 4.0.0)
+      + six==1.17.0              (exists only in the lock)
+      tzdata                     absent (pip-only)
+      ```
+
+      `2010 passed in 125.42s` under `uv run`, `pip-audit` clean with
+      halyard still skipped as editable. 8/8 checks SUCCESS.
 
 ## Gates
 
