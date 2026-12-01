@@ -123,6 +123,33 @@ def atomic_replace(src: Path | str, dst: Path | str, *, attempts: int = 6) -> No
             delay *= 2
 
 
+def atomic_unlink(path: Path | str, *, attempts: int = 6) -> None:
+    """``unlink(missing_ok=True)`` with a Windows-aware retry.
+
+    Companion to `atomic_replace`, for the same class of sharing violation by
+    a different route. On Windows, deleting a file another thread or process
+    holds open raises ``PermissionError`` (WinError 32, "the process cannot
+    access the file because it is being used by another process"). POSIX
+    unlinks regardless of open handles — the directory entry goes immediately
+    and the inode lives until the last handle closes — so the retry path is
+    Windows-only, exactly as it is for `atomic_replace`.
+
+    Observed on CI: a concurrent `stop_timer` holds the timeclock lock and
+    unlinks the active-timer file while a second thread is still reading it
+    outside the lock. The serialisation is correct and the delete is not.
+    """
+    delay = 0.005
+    for attempt in range(attempts):
+        try:
+            Path(path).unlink(missing_ok=True)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+            delay *= 2
+
+
 SPEC_URL = "https://halyard.dev/spec/ai-sessions/v1"
 HEADER = (
     f"; Halyard AI session log — spec: {SPEC_URL}\n"
