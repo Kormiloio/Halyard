@@ -248,10 +248,19 @@ def _parse_session_file(path: Path) -> tuple[AiSession, str | None] | None:
                     out_std = str(payload.get("stdout", ""))
                     if "user doesn't want to proceed" in (out_agg or out_std).lower():
                         rejections += 1
-            elif msg_type in {"custom_tool_call_output", "function_call_output"}:
-                # v3.3: detect rejection marker in tool outputs
-                if "user doesn't want to proceed" in str(payload.get("output", "")).lower():
-                    rejections += 1
+            # v3.3: detect rejection marker in tool outputs. Safe to fold the
+            # guard into the elif because this is the last clause of the chain:
+            # with a branch below, a matching msg_type whose output lacks the
+            # marker would fall through to it instead of stopping here.
+            elif (
+                msg_type
+                in {
+                    "custom_tool_call_output",
+                    "function_call_output",
+                }
+                and "user doesn't want to proceed" in str(payload.get("output", "")).lower()
+            ):
+                rejections += 1
 
     if session_start is None or session_end is None:
         return None
