@@ -30,7 +30,10 @@
 - [x] **No lock-format drift across the pin.** `uv.lock` written by 0.12.3,
       checked by 0.13.10 → `Resolved 98 packages`, exit 0. The design's
       unreproducible-failure worry is absent, tested not assumed.
-- [ ] CI green on the PR, including the new step on all three Pythons.
+- [x] **CI green on the PR, including the new step on all three Pythons.**
+      Confirmed the step executed rather than assuming it from a green
+      tick: `Run uv lock --check` → `Resolved 98 packages in 1ms` in the
+      3.12 job log, 8/8 checks SUCCESS on `1b1f860`.
 
 ## Gates
 
