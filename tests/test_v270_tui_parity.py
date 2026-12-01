@@ -199,6 +199,12 @@ def test_app_wiring_includes_both_panes(tmp_path: Path) -> None:
             assert side.allow_vertical_scroll  # container must be scrollable
             await pilot.press("o")
             await pilot.pause()
+            # `scroll_visible()` animates by default and `pause()` does not
+            # wait for animations, so the offset is only settled once the
+            # scheduled animations have run. macOS and Linux happened to win
+            # that race; the slower Windows runner lost it and the assertion
+            # read `assert 0 > 0`.
+            await pilot.wait_for_scheduled_animations()
             # `o` scrolls the moat pane into view; with the panes above
             # it that means a non-zero vertical scroll offset.
             assert side.scroll_offset.y > 0
