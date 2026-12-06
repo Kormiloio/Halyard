@@ -11,6 +11,8 @@ means the collector cannot observe it, not that no activity occurred.
 | **gemini-cli** | observed (history) | — | calculated (hook) | inferred (git) | captured (hook) |
 | **codex-app** | observed (rollout) | observed (rollout) | calculated (rollout) | inferred (git) | observed (rollout) |
 | **windsurf** | — | observed (hook) | calculated (hook) | inferred (git) | observed (hook) |
+| **antigravity** | — | observed (transcript) | calculated (hook) | inferred (git) | observed (transcript) |
+| **junie** | observed (events) | — | calculated (events) | inferred (projectDir) | observed (events) |
 | **vscode** | — | — | observed (editor) | — | manual (timer) |
 
 ## Key

@@ -1,31 +1,29 @@
 # PRD: Halyard
 
 **Status:** Current public product PRD
-**Last meaningful update:** May 16, 2026
+**Last meaningful update:** December 5, 2026
 **Companion:** [`current-direction.md`](current-direction.md)
 
 ---
 
-## Status — May 9, 2026
+## Status — December 5, 2026
 
-Halyard has reached a working alpha with a full security hardening track
-complete, and the OSS community launch has shipped: the repo is public,
-`halyard` is on PyPI at 0.2.1 via trusted publishing, and the HN and Reddit
-posts are out. Lobsters was dropped — its rules discourage submitting your
-own project — so it is a non-goal, not an outstanding item.
+Halyard is a working alpha (`0.2.12` on PyPI) with a full security hardening track
+complete, and the OSS community launch shipped.
 
 **What is shipped:**
-- **Time tracking:** `halyard start/stop` and `halyard invoice` are functional.
-- **AI capture:** Collectors for **Claude Code**, **Cursor**, **Gemini CLI**,
-  and **Codex App** with ambient project attribution and file locking, plus
-  **VS Code/Copilot** manual capture through a local VS Code task.
-- **Local visibility:** `halyard report`, `halyard dashboard`, `halyard tui`,
-  and the REPL.
+- **Time tracking:** `halyard start/stop`, auto-timer, and `halyard invoice` are functional.
+- **AI capture:** Collectors/importers for **Claude Code**, **Cursor**, **Gemini CLI**,
+  **Codex App**, **GitHub Copilot** (JSONL + OTel), **Windsurf**, **Antigravity**, and
+  **Junie** with ambient project attribution and file locking, plus **VS Code**
+  extension capture (`vscode-extension/`).
+- **Local visibility:** `halyard report`, `halyard dashboard` (The Bridge + Halyard Hub),
+  `halyard tui`, `halyard mcp`, and the REPL.
 - **Data integrity:** Append-only correction records, file locking, attribution
-  provenance, and 13 AppSec findings remediated.
+  provenance, cost-basis provenance, and AppSec/localhost-auth hardening.
 - **Ledger:** `halyard report --ledger` allocates API, seat, and credit plan
   costs by project with trust labels.
-- **Test suite:** 52 test files, green on HEAD, mypy strict + ruff clean.
+- **Test suite:** 184 test files, mypy strict + ruff clean.
 
 **Current milestones (in order):**
 

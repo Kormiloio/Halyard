@@ -199,10 +199,10 @@ through `v2.59-…` plus roadmap items in `openspec/project.md`.
     appendix). Does not fit single-user OSS scope.
 16. **v3+ org and enterprise** — Lives in
     [Kormiloio/Halyard-Enterprise](https://github.com/Kormiloio/Halyard-Enterprise)
-    (`halyard_enterprise` package). The seven OSS modules currently
-    mirrored there (`org.py`, `org_store.py`, `org_rollups.py`,
-    `org_reports.py`, `cost_centers.py`, `sync.py`, `cli_org.py`) are
-    frozen in OSS — see CONTRIBUTING.md.
+    (`halyard_enterprise` package). The seven org/enterprise modules
+    (`org.py`, `org_store.py`, `org_rollups.py`, `org_reports.py`,
+    `cost_centers.py`, `sync.py`, `cli_org.py`) have been removed from OSS —
+    see CONTRIBUTING.md.
 17. **v2.50–v2.59** — Agent access + ledger-trust hardening —
     **shipped**: read-only `halyard mcp` server, MCP auto-registration,
     `doctor` unwired-tool nudge, then a data-correctness run (synthetic
