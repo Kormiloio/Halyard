@@ -573,6 +573,7 @@ def register(app: typer.Typer) -> None:
             if cost is not None
             else calculate_cost(model, input_tokens=input_tokens, output_tokens=output_tokens)
         )
+        cost_basis = "manual" if cost is not None else ("calculated" if session_cost else None)
 
         session = AiSession(
             start=start_time,
@@ -582,6 +583,7 @@ def register(app: typer.Typer) -> None:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cost_usd=session_cost,
+            cost_basis=cost_basis,
             project=attributed_project,
             tokens_available=input_tokens > 0 or output_tokens > 0,
             source=source,
@@ -763,6 +765,7 @@ def register(app: typer.Typer) -> None:
                 input_tokens=inp,
                 output_tokens=out,
                 cost_usd=cost,
+                cost_basis="manual",
                 project=proj,
                 tokens_available=True,
                 billing="api",

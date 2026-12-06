@@ -201,6 +201,7 @@ _FIELDS = (
     FieldSpec("tokens_available", "tokens_available", FieldKind.TOKENS_AVAILABLE),
     FieldSpec("billing", "billing", FieldKind.BILLING),
     FieldSpec("credits", "credits", FieldKind.FLOAT_4),
+    FieldSpec("cost_basis", "cost_basis", FieldKind.SAFE_FIELD),
     FieldSpec("job_id", "job_id", FieldKind.SAFE_FIELD),
     FieldSpec("source", "source", FieldKind.SAFE_FIELD),
     FieldSpec("attr_method", "attr_method", FieldKind.SAFE_FIELD),
@@ -544,6 +545,7 @@ class AiSession:
     outcome_data_available: bool | None = None
     telemetry_source: str | None = None
     telemetry_trust: str | None = None
+    cost_basis: str | None = None  # captured | calculated | manual, from the producer
     # v2.75: forward-compat passthrough. Unrecognized `s `-line
     # key=value tokens (from a newer Halyard, or an extending consumer
     # such as Halyard-Enterprise: cost_center=, roi_ref=, …) are
@@ -1045,37 +1047,19 @@ def resolve_paths(sessions: list[AiSession]) -> list[AiSession]:
 
 
 def resolve_costs(sessions: list[AiSession]) -> list[AiSession]:
-    """Price rows whose cost was never computed (v5.41).
-
-    Every cost in this ledger was ``$0.00`` because the pricing table
-    predated every model in use and ``calculate_cost`` returns 0.0 for an
-    unknown model, while most collectors hardcoded zero outright. Storing
-    only the computed figure baked that zero into hundreds of rows
-    permanently.
-
-    Repricing at read time means adding a rate fixes history, exactly as
-    v5.36's slug alias and v5.39's path map do for attribution. The
-    append-only ledger is never rewritten.
-
-    Left alone, in order:
-      - a row that already carries a non-zero cost. The collector had
-        direct evidence then (Junie and Claude Code report a
-        vendor-computed figure); a table lookup now is weaker.
-      - a local-model row. Its zero is a measurement, not a gap.
-      - a row whose model has no rate. Still zero, but ``cost_is_known``
-        reports it as unpriced so surfaces can render "n/a" rather than
-        a confident "$0.00".
-    """
+    """Fill unresolved costs from the local table without changing the log."""
     from halyard.collectors import model_is_local
-    from halyard.pricing import calculate_cost, cost_is_known
+    from halyard.pricing import calculate_cost, model_is_known
 
     out: list[AiSession] = []
     for s in sessions:
         if (
             s.cost_usd
+            or s.cost_basis in {"captured", "calculated", "manual"}
             or s.billing == "local"
             or model_is_local(s.model)
-            or not cost_is_known(s.model, s.billing)
+            or not (s.input_tokens or s.output_tokens or s.cache_read or s.cache_write)
+            or not model_is_known(s.model)
         ):
             out.append(s)
             continue
@@ -1086,7 +1070,7 @@ def resolve_costs(sessions: list[AiSession]) -> list[AiSession]:
             s.cache_read or 0,
             s.cache_write or 0,
         )
-        out.append(replace(s, cost_usd=priced) if priced else s)
+        out.append(replace(s, cost_usd=priced, cost_basis="calculated"))
     return out
 
 

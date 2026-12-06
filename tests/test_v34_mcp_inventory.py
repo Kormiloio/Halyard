@@ -147,7 +147,6 @@ def test_migration_v6_to_v7_additive_idempotent() -> None:
     db._apply_migration(c, sql)  # idempotent self-heal must not raise
     cols = {row[1] for row in c.execute("PRAGMA table_info(sessions)")}
     assert "remote" in cols
-    assert db._CURRENT_VERSION == 7
 
 
 # --- §3 collector wiring (Claude Code) ------------------------------------

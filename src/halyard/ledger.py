@@ -1,27 +1,17 @@
-"""AI Work Ledger — cost allocation and attribution.
-
-Joins ai-sessions.log with ai-plans.toml to produce per-project cost summaries
-that distinguish captured API cost from allocated seat/credit cost.
-
-Trust labels:
-  captured   — cost_usd written directly from API response at capture time
-  calculated — cost derived from captured tokens + pricing table
-  allocated  — share of a monthly seat or credit plan cost
-  inferred   — project attribution guessed from timeclock overlap (not confirmed)
-"""
+"""AI Work Ledger — cost provenance, plan allocation and project attribution."""
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal, cast
+from typing import cast
 
 from halyard.ai_log import AiSession
 from halyard.ai_plans import AiPlan
+from halyard.trust import CostAmount, aggregate_trust, session_trust, summarize_costs
 from halyard.usage import round_money
-
-CostTrust = Literal["captured", "calculated", "allocated", "unallocated", "mixed", "inferred"]
 
 
 def infer_project_attribution(
@@ -49,8 +39,9 @@ class LedgerEntry:
     direct_usd: float
     allocated_usd: float
     total_usd: float
-    trust: CostTrust
+    trust: str
     has_inferred_attribution: bool
+    cost_by_basis: dict[str, CostAmount]
 
 
 @dataclass(frozen=True)
@@ -61,6 +52,7 @@ class LedgerSummary:
     total_allocated_usd: float
     total_usd: float
     unattributed_count: int
+    cost_by_basis: dict[str, CostAmount]
 
 
 def build_ledger(
@@ -83,6 +75,7 @@ def build_ledger(
 
     # Per-project accumulators: {project: {field: value}}
     buckets: dict[str, dict[str, float | int | bool | Decimal]] = {}
+    by_basis: dict[str, list[tuple[str, CostAmount]]] = defaultdict(list)
 
     def _bucket(project: str) -> dict[str, float | int | bool | Decimal]:
         return buckets.setdefault(
@@ -96,7 +89,6 @@ def build_ledger(
                 "cache_write": 0,
                 "direct_usd": Decimal(0),
                 "allocated_usd": Decimal(0),
-                "seat_claimed": 0,
                 "has_inferred": False,
             },
         )
@@ -112,6 +104,7 @@ def build_ledger(
         b["cache_read"] = int(b["cache_read"]) + (sess.cache_read or 0)
         b["cache_write"] = int(b["cache_write"]) + (sess.cache_write or 0)
         b["direct_usd"] = cast(Decimal, b["direct_usd"]) + Decimal(str(sess.cost_usd))
+        by_basis[project].append((session_trust(sess), CostAmount(1, sess.cost_usd)))
         if inferred:
             b["has_inferred"] = True
 
@@ -128,7 +121,8 @@ def build_ledger(
             b["cache_read"] = int(b["cache_read"]) + (sess.cache_read or 0)
             b["cache_write"] = int(b["cache_write"]) + (sess.cache_write or 0)
             b["allocated_usd"] = cast(Decimal, b["allocated_usd"]) + Decimal(str(project_alloc))
-            b["seat_claimed"] = int(b["seat_claimed"]) + 1
+            basis = "allocated" if project_alloc > 0 else "unallocated"
+            by_basis[project].append((basis, CostAmount(1, project_alloc)))
             if inferred:
                 b["has_inferred"] = True
 
@@ -146,10 +140,9 @@ def build_ledger(
             total_usd=round_money(
                 float(cast(Decimal, b["direct_usd"]) + cast(Decimal, b["allocated_usd"])), 4
             ),
-            trust=_trust_label(
-                float(b["direct_usd"]), float(b["allocated_usd"]), int(b["seat_claimed"])
-            ),
+            trust=aggregate_trust(basis for basis, _ in by_basis[project]),
             has_inferred_attribution=bool(b["has_inferred"]),
+            cost_by_basis=summarize_costs(by_basis[project]),
         )
         for project, b in sorted(
             buckets.items(),
@@ -175,6 +168,7 @@ def build_ledger(
         total_allocated_usd=total_allocated,
         total_usd=round_money(total_direct + total_allocated, 4),
         unattributed_count=unattributed,
+        cost_by_basis=_summarize_entries(entries),
     )
 
 
@@ -207,6 +201,7 @@ def build_aggregated_ledger(
             total_allocated_usd=0.0,
             total_usd=0.0,
             unattributed_count=0,
+            cost_by_basis={},
         )
 
     # v5.19/B-end-month: bucket by session END, not start. Halyard's billing
@@ -218,14 +213,8 @@ def build_aggregated_ledger(
     for sess in sessions:
         months.setdefault((sess.end.year, sess.end.month), []).append(sess)
 
-    # Per-project numeric accumulators across all months. Trust labels live
-    # in their own map so the dict value type stays numeric (mypy keeps
-    # `CostTrust` out of the float/int/bool union). We carry the SET of
-    # labels we observed per project across months and reduce it to a
-    # single label below — first-month-wins was a real bug (Jan captured +
-    # Feb allocated kept "captured" instead of promoting to "mixed").
     by_project: dict[str, dict[str, float | int | bool]] = {}
-    trust_seen: dict[str, set[CostTrust]] = {}
+    by_basis: dict[str, list[tuple[str, CostAmount]]] = defaultdict(list)
 
     def _bucket(project: str) -> dict[str, float | int | bool]:
         return by_project.setdefault(
@@ -257,7 +246,7 @@ def build_aggregated_ledger(
             b["allocated_usd"] = float(b["allocated_usd"]) + entry.allocated_usd
             if entry.has_inferred_attribution:
                 b["has_inferred"] = True
-            trust_seen.setdefault(entry.project, set()).add(entry.trust)
+            by_basis[entry.project].extend(entry.cost_by_basis.items())
 
     entries = [
         LedgerEntry(
@@ -271,12 +260,9 @@ def build_aggregated_ledger(
             direct_usd=round_money(float(b["direct_usd"]), 4),
             allocated_usd=round_money(float(b["allocated_usd"]), 4),
             total_usd=round_money(float(b["direct_usd"]) + float(b["allocated_usd"]), 4),
-            trust=_merge_trust_labels(
-                trust_seen.get(project, {"captured"}),
-                float(b["direct_usd"]),
-                float(b["allocated_usd"]),
-            ),
+            trust=aggregate_trust(basis for basis, _ in by_basis[project]),
             has_inferred_attribution=bool(b["has_inferred"]),
+            cost_by_basis=summarize_costs(by_basis[project]),
         )
         for project, b in sorted(
             by_project.items(),
@@ -293,7 +279,12 @@ def build_aggregated_ledger(
         total_allocated_usd=total_allocated,
         total_usd=round_money(total_direct + total_allocated, 4),
         unattributed_count=unattributed,
+        cost_by_basis=_summarize_entries(entries),
     )
+
+
+def _summarize_entries(entries: list[LedgerEntry]) -> dict[str, CostAmount]:
+    return summarize_costs(item for entry in entries for item in entry.cost_by_basis.items())
 
 
 # ---------------------------------------------------------------------------
@@ -415,46 +406,3 @@ def _allocate_credits(
 
 def _session_minutes(sess: AiSession) -> int:
     return max(1, int((sess.end - sess.start).total_seconds() // 60))
-
-
-def _trust_label(direct: float, allocated: float, seat_claimed: int = 0) -> CostTrust:
-    if direct > 0 and allocated > 0:
-        return "mixed"
-    if allocated > 0:
-        return "allocated"
-    if seat_claimed > 0:
-        return "unallocated"
-    return "captured"
-
-
-def _merge_trust_labels(labels: set[CostTrust], direct: float, allocated: float) -> CostTrust:
-    """Merge per-month trust labels into a single label for the aggregate.
-
-    v5.19/B-trust-merge: first-month-wins was wrong — a January row with
-    captured cost combined with February's allocated subscription stayed
-    labelled "captured", erasing the fact that part of the spend was
-    estimated. We re-derive from the aggregated totals using the same
-    rules as :func:`_trust_label`, with two extra promotions that only
-    apply at the aggregate level:
-
-      * Any month already promoted to ``mixed`` keeps that promotion.
-      * If captured AND allocated were both seen across months, promote
-        to ``mixed`` even when one of the aggregated totals rounded to
-        zero (e.g. a $0.0001 captured row should not be lost).
-
-    ``inferred`` is propagated separately via ``has_inferred_attribution``;
-    it is a column on the entry, not a trust label.
-    """
-    if "mixed" in labels:
-        return "mixed"
-    if direct > 0 and allocated > 0:
-        return "mixed"
-    has_direct = "captured" in labels or "calculated" in labels
-    has_alloc = "allocated" in labels or "unallocated" in labels
-    if has_direct and has_alloc:
-        return "mixed"
-    if allocated > 0 or "allocated" in labels:
-        return "allocated"
-    if "unallocated" in labels:
-        return "unallocated"
-    return "captured"

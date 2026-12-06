@@ -137,6 +137,7 @@ def run_gemini_import(*, dry_run: bool, all_projects: bool, quiet: bool = False)
             input_tokens=summary.total_input,
             output_tokens=summary.total_output,
             cost_usd=summary.cost_usd,
+            cost_basis="calculated" if summary.cost_usd else None,
             cache_read=summary.total_cache or None,
             tokens_available=summary.total_input > 0 or summary.total_output > 0,
             billing="api",

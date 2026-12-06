@@ -31,7 +31,7 @@ class DbError(RuntimeError):
 _DB_PATH = Path.home() / ".halyard" / "cache.db"
 
 # Schema version this code expects. Bump whenever a migration is added.
-_CURRENT_VERSION = 7
+_CURRENT_VERSION = 8
 
 # Initial schema for a fresh database — always reflects _CURRENT_VERSION.
 _CREATE_SCHEMA_V1 = """
@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     outcome_resolved_at TEXT,
     mcp_servers_used    INTEGER,
     mcp_server_names    TEXT,
-    remote              TEXT
+    remote              TEXT,
+    cost_basis          TEXT
 );
 
 CREATE TABLE IF NOT EXISTS timeclock (
@@ -154,6 +155,7 @@ ALTER TABLE sessions ADD COLUMN mcp_server_names TEXT;
         6,
         "ALTER TABLE sessions ADD COLUMN remote TEXT;",
     ),
+    (7, "ALTER TABLE sessions ADD COLUMN cost_basis TEXT;"),
 ]
 
 
@@ -411,6 +413,7 @@ def _sync_sessions(conn: sqlite3.Connection, log_path: Path) -> int:
     # Use parse_sessions (not _parse_line) so amendment records are folded in.
     # INSERT OR REPLACE ensures re-syncing after an amendment updates the cache row.
     from halyard.ai_log import parse_sessions
+    from halyard.trust import session_trust
 
     upserted = 0
     source = str(log_path.resolve())
@@ -436,8 +439,8 @@ def _sync_sessions(conn: sqlite3.Connection, log_path: Path) -> int:
                 cost_usd, tool_calls, tool_errors, source_file,
                 branch, commit_count, code_added, code_removed,
                 pr_ref, pr_state, outcome_resolved_at,
-                mcp_servers_used, mcp_server_names, remote)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                mcp_servers_used, mcp_server_names, remote, cost_basis)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 sid,
@@ -467,6 +470,7 @@ def _sync_sessions(conn: sqlite3.Connection, log_path: Path) -> int:
                 # "filesystem,github" into "f,i,l,e,...". Write the CSV through as-is.
                 session.mcp_server_names or "",
                 session.remote,
+                session_trust(session),
             ),
         )
 
@@ -548,7 +552,7 @@ def get_recent_branch_activity(
             """
             SELECT project, tool, model, started_at, ended_at,
                    input_tok, output_tok, cache_read, cache_write,
-                   cost_usd, tool_calls, tool_errors,
+                   cost_usd, cost_basis, tool_calls, tool_errors,
                    branch, remote, mcp_servers_used, mcp_server_names
             FROM sessions
             WHERE remote = ? AND branch = ?
@@ -569,6 +573,7 @@ def get_recent_branch_activity(
                     input_tokens=r["input_tok"],
                     output_tokens=r["output_tok"],
                     cost_usd=r["cost_usd"],
+                    cost_basis=r["cost_basis"],
                     project=r["project"],
                     cache_read=r["cache_read"],
                     cache_write=r["cache_write"],

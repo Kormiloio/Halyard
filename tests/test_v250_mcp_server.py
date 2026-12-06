@@ -87,6 +87,7 @@ def test_sessions_filter(two_projects) -> None:
     assert len(cur) == 1 and cur[0]["tool"] == "cursor"
     one = mcp_server._sessions(project="kormilo:halyard")
     assert len(one) == 1 and one[0]["project"] == "kormilo:halyard"
+    assert one[0]["cost_basis"] == "unknown"
     # metadata only — never prompt/code fields
     assert set(alls[0]) == {
         "start",
@@ -96,6 +97,7 @@ def test_sessions_filter(two_projects) -> None:
         "input_tokens",
         "output_tokens",
         "cost_usd",
+        "cost_basis",
         "project",
         "branch",
         "api_seconds",

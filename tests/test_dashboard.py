@@ -221,7 +221,7 @@ def test_costs_panel_api_sessions_show_captured(tmp_path: Path) -> None:
     assert ">captured<" in html
 
 
-def test_costs_panel_credits_sessions_show_allocated(tmp_path: Path) -> None:
+def test_costs_panel_prices_credits_usage_without_calling_it_allocated(tmp_path: Path) -> None:
     _init_project(tmp_path)
     append_session(
         tmp_path,
@@ -241,8 +241,9 @@ def test_costs_panel_credits_sessions_show_allocated(tmp_path: Path) -> None:
 
     html = render_dashboard(tmp_path)
 
-    assert "trust-allocated" in html
-    assert ">allocated<" in html
+    assert ">calculated<" in html
+    assert "Pricing-table estimate" in html
+    assert ">allocated<" not in html
 
 
 def test_costs_panel_zero_cost_no_credits_shows_missing(tmp_path: Path) -> None:

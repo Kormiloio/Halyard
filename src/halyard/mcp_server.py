@@ -18,6 +18,7 @@ from typing import Any
 
 from halyard.ai_log import AiSession, parse_sessions
 from halyard.reports import _dedup_sessions, aggregate_session_dirs
+from halyard.trust import session_trust
 from halyard.usage import round_money, sum_spend
 
 Period = str  # "7d" | "30d" | "month" | "all"
@@ -56,18 +57,19 @@ def _work_summary(period: Period = "30d") -> dict[str, Any]:
     start, end, label = _window(period)
     sessions = [s for s in _aggregate_sessions() if _in_window(s, start, end)]
     by_tool: dict[str, int] = {}
-    by_project: dict[str, float] = {}
+    by_project_sessions: dict[str, list[AiSession]] = {}
     for s in sessions:
         by_tool[s.tool] = by_tool.get(s.tool, 0) + 1
         if s.project:
-            by_project[s.project] = by_project.get(s.project, 0.0) + s.cost_usd
+            by_project_sessions.setdefault(s.project, []).append(s)
     adrift = sum(1 for s in sessions if not s.project)
     n = len(sessions)
+    by_project = {p: sum_spend(p_sessions) for p, p_sessions in by_project_sessions.items()}
     top = sorted(by_project.items(), key=lambda kv: kv[1], reverse=True)[:5]
     return {
         "period": label,
         "sessions": n,
-        "total_cost_usd": round_money(sum(s.cost_usd for s in sessions)),
+        "total_cost_usd": round_money(sum_spend(sessions)),
         "by_tool": dict(sorted(by_tool.items(), key=lambda kv: kv[1], reverse=True)),
         "top_projects": [{"project": p, "cost_usd": round_money(c)} for p, c in top],
         "adrift_sessions": adrift,
@@ -107,6 +109,7 @@ def _sessions(
                 "input_tokens": s.input_tokens,
                 "output_tokens": s.output_tokens,
                 "cost_usd": round_money(s.cost_usd),
+                "cost_basis": session_trust(s),
                 "project": s.project,
                 "branch": s.branch,
                 "api_seconds": s.api_seconds,
@@ -141,18 +144,17 @@ def _spend_in_range(
 
 def _project_breakdown(period: Period = "30d") -> list[dict[str, Any]]:
     start, end, _ = _window(period)
-    agg: dict[str, dict[str, float]] = {}
+    agg: dict[str, list[AiSession]] = {}
     for s in _aggregate_sessions():
         if not _in_window(s, start, end):
             continue
         key = s.project or "(unattributed)"
-        e = agg.setdefault(key, {"sessions": 0, "cost": 0.0})
-        e["sessions"] += 1
-        e["cost"] += s.cost_usd
-    return [
-        {"project": k, "sessions": int(v["sessions"]), "cost_usd": round_money(v["cost"])}
-        for k, v in sorted(agg.items(), key=lambda kv: kv[1]["cost"], reverse=True)
+        agg.setdefault(key, []).append(s)
+    rows = [
+        {"project": k, "sessions": len(v), "cost_usd": round_money(sum_spend(v))}
+        for k, v in agg.items()
     ]
+    return sorted(rows, key=lambda r: float(r["cost_usd"]), reverse=True)
 
 
 def _cost_by_model(period: Period = "30d") -> list[dict[str, Any]]:
@@ -164,17 +166,19 @@ def _cost_by_model(period: Period = "30d") -> list[dict[str, Any]]:
     for s in _aggregate_sessions():
         if not _in_window(s, start, end):
             continue
+        is_api = s.billing == "api"
         if _parse_breakdown(s.model_breakdown) is not None:
             for model, m_in, m_out, _cr, _cw, m_cost in iter_model_usage(s):
                 e = agg.setdefault(model, {"sessions": 0, "tokens": 0, "cost": 0.0})
                 e["sessions"] += 1
                 e["tokens"] += m_in + m_out
-                e["cost"] += m_cost
+                if is_api and m_cost > 0:
+                    e["cost"] += m_cost
             continue
         e = agg.setdefault(s.model, {"sessions": 0, "tokens": 0, "cost": 0.0})
         e["sessions"] += 1
         e["tokens"] += s.input_tokens + s.output_tokens
-        e["cost"] += s.cost_usd
+        e["cost"] += sum_spend([s])
     return [
         {
             "model": k,

@@ -36,7 +36,7 @@ from halyard.reports import (
     format_minutes,
     parse_timeclock,
 )
-from halyard.trust import aggregate_trust, session_trust
+from halyard.trust import COST_BASIS_LABELS, aggregate_trust, session_trust
 from halyard.usage import (
     DailyUsageBucket,
     ModelUsageBucket,
@@ -786,10 +786,9 @@ def _render_state(
     plans = read_ai_plans(state.project_dir)
     tc_entries = parse_timeclock(state.project_dir / "time.timeclock")
     now = state.generated_at
-    ledger = (
-        build_ledger(report.sessions, plans, tc_entries, year=now.year, month=now.month)
-        if plans
-        else None
+    ledger = build_ledger(report.sessions, plans, tc_entries, year=now.year, month=now.month)
+    api_cost_basis = aggregate_trust(
+        session_trust(s) for s in report.sessions if s.billing == "api" and s.cost_usd > 0
     )
 
     # --- per-panel status pills ---
@@ -859,11 +858,18 @@ def _render_state(
     if session_count == 0:
         costs_trust_pill = _panel_status_pill("no sessions", "muted")
     else:
-        missing_trust = sum(1 for s in report.sessions if session_trust(s) == "missing")
-        if missing_trust:
-            costs_trust_pill = _panel_status_pill(f"{missing_trust} missing", "warning")
+        basis = aggregate_trust(ledger.cost_by_basis)
+        incomplete = sum(
+            amount.sessions
+            for label, amount in ledger.cost_by_basis.items()
+            if label in {"missing", "unknown", "unallocated"}
+        )
+        if incomplete:
+            costs_trust_pill = _panel_status_pill(f"{incomplete} to reconcile", "warning")
         else:
-            costs_trust_pill = _panel_status_pill("all captured", "healthy")
+            costs_trust_pill = _panel_status_pill(
+                COST_BASIS_LABELS.get(basis, "Mixed cost bases"), "healthy"
+            )
 
     wake_period = _resolve_wake_period(wake_month_raw, now)
     wake_month_param = wake_period.strftime("%Y-%m")
@@ -946,16 +952,14 @@ def _render_state(
             f"${report.total_cost:.2f}"
             if report.total_cost > 0
             else (
-                f"~${ledger.total_allocated_usd:.2f}"
-                if ledger is not None and ledger.total_allocated_usd > 0
-                else "$0.00"
+                f"~${ledger.total_allocated_usd:.2f}" if ledger.total_allocated_usd > 0 else "$0.00"
             ),
-            "captured API cost"
+            COST_BASIS_LABELS.get(api_cost_basis, "Mixed cost bases")
             if report.total_cost > 0
             else (
                 "allocated from plans"
-                if ledger is not None and ledger.total_allocated_usd > 0
-                else "captured API cost"
+                if ledger.total_allocated_usd > 0
+                else "No positive API amount"
             ),
             "money",
             "ai-cost",
@@ -1010,7 +1014,7 @@ def _render_state(
         "budget_panel": _budget_panel(budgets),
         "period_label": _e(report.period_label),
         "costs_trust_pill": costs_trust_pill,
-        "costs_panel": _costs_panel(ledger, report.by_project, report.sessions),
+        "costs_panel": _costs_panel(ledger, has_plans=bool(plans)),
         "latest_label": _latest_label(latest),
         "generated": _e(state.generated_at.strftime("%Y-%m-%d %H:%M:%S")),
         "scripts": "".join(
@@ -1996,7 +2000,7 @@ def _usage_panel(usage: UsageAnalytics) -> str:
         ("Longest streak", f"{summary.longest_streak_days}d", "in range"),
         ("Peak hour", peak, "session starts"),
         ("Favorite model", favorite, "by token volume"),
-        ("Cost", f"${summary.total_cost_usd:.2f}", "captured · moat"),
+        ("Cost", f"${summary.total_cost_usd:.2f}", "API session amounts"),
     ]
     stat_html = "".join(
         "<div class='usage-stat'>"
@@ -2307,46 +2311,12 @@ def _budget_panel(statuses: list[BudgetStatus]) -> str:
     return "<div class='budget-list'>" + "".join(items) + "</div>"
 
 
-def _costs_panel(
-    ledger: LedgerSummary | None,
-    by_project: list[CostBucket],
-    sessions: list[AiSession],
-) -> str:
-    if ledger is None:
-        # No plans: compute per-project trust from raw sessions
-        rows = []
-        for bucket in by_project:
-            proj_sessions = [s for s in sessions if (s.project or "(unattributed)") == bucket.label]
-            trust = (
-                aggregate_trust([session_trust(s) for s in proj_sessions])
-                if proj_sessions
-                else "missing"
-            )
-            trust_cls = trust.replace("_", "-")
-            rows.append(
-                "<tr>"
-                f"<td>{_e(bucket.label)}</td>"
-                f"<td class='num'>{bucket.sessions}</td>"
-                f"<td class='num'>${bucket.cost_usd:.2f}</td>"
-                "<td>—</td>"
-                f"<td class='num'>${bucket.cost_usd:.2f}</td>"
-                f"<td><span class='trust trust-{_e(trust_cls)}'>{_e(trust)}</span></td>"
-                "</tr>"
-            )
-        if not rows:
-            table = '<p class="empty">No sessions this period.</p>'
-        else:
-            table = (
-                _stbl("ledger", "t,n,n,n,n,t")
-                + "<thead><tr><th>Project</th><th>Sessions</th><th>Direct API</th>"
-                "<th>Allocated</th><th>Total</th><th>Trust</th></tr></thead><tbody>"
-                + "".join(rows)
-                + "</tbody></table>"
-            )
-        note = '<p class="costs-note">Add <code>ai-plans.toml</code> to see seat/credits allocation and full trust labels.</p>'
-        return table + note
-
-    # With plans: show full ledger breakdown
+def _costs_panel(ledger: LedgerSummary, *, has_plans: bool) -> str:
+    note = (
+        ""
+        if has_plans
+        else '<p class="costs-note">Add <code>ai-plans.toml</code> to allocate plans.</p>'
+    )
     rows = []
     for entry in ledger.entries:
         trust_cls = entry.trust.replace("_", "-")
@@ -2355,6 +2325,12 @@ def _costs_panel(
             if entry.has_inferred_attribution
             else ""
         )
+        breakdown = "<br>".join(
+            f"{_e(COST_BASIS_LABELS[basis])}"
+            + (f" ${amount.usd:.4f}" if basis not in {"missing", "unallocated"} else "")
+            + f" ({amount.sessions})"
+            for basis, amount in entry.cost_by_basis.items()
+        )
         rows.append(
             "<tr>"
             f"<td>{_e(entry.project)}{inferred_marker}</td>"
@@ -2362,11 +2338,12 @@ def _costs_panel(
             f"<td class='num'>${entry.direct_usd:.2f}</td>"
             f"<td class='num'>${entry.allocated_usd:.2f}</td>"
             f"<td class='num'><strong>${entry.total_usd:.2f}</strong></td>"
-            f"<td><span class='trust trust-{_e(trust_cls)}'>{_e(entry.trust)}</span></td>"
+            f"<td><span class='trust trust-{_e(trust_cls)}'>{_e(entry.trust)}</span>"
+            f"<br><small>{breakdown}</small></td>"
             "</tr>"
         )
     if not rows:
-        return '<p class="empty">No sessions this period.</p>'
+        return '<p class="empty">No sessions this period.</p>' + note
 
     footer = (
         f"<tfoot><tr>"
@@ -2377,13 +2354,14 @@ def _costs_panel(
         f"<td></td></tr></tfoot>"
     )
     return (
-        _stbl("ledger-full", "t,n,n,n,n,t")
-        + "<thead><tr><th>Project</th><th>Sessions</th><th>Direct API</th>"
-        "<th>Allocated</th><th>Total</th><th>Trust</th></tr></thead><tbody>"
+        _stbl("ledger-full" if has_plans else "ledger", "t,n,n,n,n,t")
+        + "<thead><tr><th>Project</th><th>Sessions</th><th>Session amounts</th>"
+        "<th>Allocated</th><th>Total</th><th>Cost basis</th></tr></thead><tbody>"
         + "".join(rows)
         + "</tbody>"
         + footer
         + "</table>"
+        + note
     )
 
 

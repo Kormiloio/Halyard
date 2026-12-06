@@ -175,6 +175,7 @@ def test_evidence_data_all_time_sums_subscription_months(
     assert isinstance(cost, dict)
     # Two months of $100 seat plan = $200 of allocated cost.
     assert cost["allocated_usd"] == pytest.approx(200.0)
+    assert cost["by_basis"] == {"allocated": {"usd": 200.0, "sessions": 2}}
 
 
 # ---------------------------------------------------------------------------

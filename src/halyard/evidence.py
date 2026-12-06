@@ -111,6 +111,7 @@ def build_evidence_data(
     data, not a digested artifact.
     """
     from collections import defaultdict
+    from dataclasses import asdict
 
     from halyard.ai_plans import read_ai_plans
     from halyard.ledger import build_aggregated_ledger, build_ledger
@@ -151,36 +152,21 @@ def build_evidence_data(
         "digest": None,  # explicit: JSON is not a digested artifact
     }
 
-    if sessions:
-        plans = read_ai_plans(project_dir)
-        tc_entries = parse_timeclock(project_dir / "time.timeclock")
-        # v5.19/B-evidence: subscription/seat plans charge per month, so an
-        # all-time appendix must run one ledger per (year, month) and sum,
-        # not collapse to the earliest session's month. `build_aggregated_ledger`
-        # also handles the single-month case correctly so we use it
-        # unconditionally rather than branch on all_time.
-        if all_time:
-            summary = build_aggregated_ledger(
-                sessions, plans, tc_entries, period_label=report.period_label
-            )
-        else:
-            # v5.19/B-evidence-month: pin to the REQUESTED evidence month, not
-            # the earliest session's start month. A session ending May 1 (and
-            # therefore selected into a May report) starts Apr 30 — using
-            # `min(s.start)` here ran build_ledger for April, so the active
-            # May plan never contributed and the report showed $0.
-            summary = build_ledger(
-                sessions, plans, tc_entries, year=period.year, month=period.month
-            )
-        data["cost"] = {
-            "direct_usd": round(summary.total_direct_usd, 4),
-            "allocated_usd": round(summary.total_allocated_usd, 4),
-            "total_usd": round(summary.total_usd, 4),
-        }
-        data["has_inferred_attribution"] = any(e.has_inferred_attribution for e in summary.entries)
+    plans = read_ai_plans(project_dir)
+    tc_entries = parse_timeclock(project_dir / "time.timeclock")
+    if all_time:
+        summary = build_aggregated_ledger(
+            sessions, plans, tc_entries, period_label=report.period_label
+        )
     else:
-        data["cost"] = {"direct_usd": 0.0, "allocated_usd": 0.0, "total_usd": 0.0}
-        data["has_inferred_attribution"] = False
+        summary = build_ledger(sessions, plans, tc_entries, year=period.year, month=period.month)
+    data["cost"] = {
+        "direct_usd": summary.total_direct_usd,
+        "allocated_usd": summary.total_allocated_usd,
+        "total_usd": summary.total_usd,
+        "by_basis": {basis: asdict(amount) for basis, amount in summary.cost_by_basis.items()},
+    }
+    data["has_inferred_attribution"] = any(e.has_inferred_attribution for e in summary.entries)
     return data
 
 

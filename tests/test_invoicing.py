@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 
@@ -367,15 +368,14 @@ def test_ai_evidence_appendix_no_sessions(tmp_path: Path, monkeypatch: object) -
 def test_ai_evidence_appendix_with_direct_api_sessions(tmp_path: Path, monkeypatch: object) -> None:
     monkeypatch.chdir(tmp_path)  # type: ignore[attr-defined]
     _init_project(tmp_path)
-    append_session(tmp_path, _ai_session(cost=3.75))
+    append_session(tmp_path, replace(_ai_session(cost=3.75), cost_basis="captured"))
 
     result = runner.invoke(app, ["invoice", "acme", "--period", "2026-05", "--include-ai-evidence"])
 
     assert result.exit_code == 0, result.output
     rendered = (tmp_path / "invoices" / "2026-05-001-acme.md").read_text(encoding="utf-8")
     assert "## AI Usage Evidence" in rendered
-    assert "Direct API" in rendered
-    assert "captured from API responses" in rendered
+    assert "| Tool-reported | $3.7500 | 1 |" in rendered
     assert "claude-code" in rendered
     assert "claude-sonnet-4-6" in rendered
     assert "Sessions | 1" in rendered
@@ -402,8 +402,7 @@ starts_on = "2026-01-01"
 
     assert result.exit_code == 0, result.output
     rendered = (tmp_path / "invoices" / "2026-05-001-acme.md").read_text(encoding="utf-8")
-    assert "Allocated plans" in rendered
-    assert "subscription plan allocation" in rendered
+    assert "| Plan allocation | $200.0000 | 1 |" in rendered
     assert "Allocated costs are estimates" in rendered
 
 
@@ -433,7 +432,7 @@ def test_ai_evidence_appendix_dry_run(tmp_path: Path, monkeypatch: object) -> No
 
     assert result.exit_code == 0, result.output
     assert "## AI Usage Evidence" in result.output
-    assert "Direct API" in result.output
+    assert "| Unknown provenance | $2.0000 | 1 |" in result.output
 
 
 # ---------------------------------------------------------------------------
@@ -561,7 +560,7 @@ def test_render_ai_evidence_appendix_golden(tmp_path: Path) -> None:
     assert "Sessions | 2" in appendix
     assert "Input tokens | 3,000" in appendix
     assert "Output tokens | 1,100" in appendix
-    assert "Direct API" in appendix
+    assert "| Unknown provenance | $5.5000 | 2 |" in appendix
     assert "$5.5000" in appendix
     assert "**Total AI cost**" in appendix
 

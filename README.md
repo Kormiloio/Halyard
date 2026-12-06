@@ -160,12 +160,10 @@ hold an exclusive OS-level file lock (`fcntl.flock` on POSIX, `msvcrt.locking`
 on Windows) so concurrent hooks do not interleave writes. Malformed records
 are quarantined instead of crashing report generation.
 
-Cost handling is explicit about trust. Direct API usage can be captured or
-calculated from tokens and the local pricing table. Seat or credit plans are
-allocated at report time from `ai-plans.toml` by active minutes, session count,
-or credits. Reports label the result as captured, calculated, allocated,
-inferred, mixed, or unallocated so client-facing evidence does not pretend an
-estimate is a measurement.
+Halyard distinguishes tool-reported dollars, pricing-table estimates, and plan
+allocations. `halyard report --ledger` shows the amount and session count by
+basis, including amounts with unknown provenance and sessions without a dollar
+amount. See [the trust model](docs/trust-model.md) for a reconciliation example.
 
 ---
 
@@ -412,15 +410,10 @@ log with `tokens_available=false` so downstream tooling can distinguish
 
 ### "Cost shows $0.00 but I know I'm paying for AI"
 
-Halyard records two cost classes:
-
-- **Direct API cost** (`cost_usd` on the session line) — per-call charge
-  from the provider, captured when the hook payload includes pricing.
-- **Allocated subscription cost** — your $20/month Claude Pro or $200/month
-  Claude Max is allocated across captured sessions proportionally. Run
-  `halyard report --ledger` to see this. Cost trust labels in the
-  dashboard (`captured` / `calculated` / `allocated`) tell you which lens
-  you're looking through.
+Run `halyard report --ledger` to see tool-reported amounts, pricing-table
+estimates, and allocated subscription costs for the sessions in your report.
+Halyard can estimate token usage at API rates even for a subscription tool.
+Configure the subscription in `ai-plans.toml` to allocate its plan cost.
 
 If `cost_usd` is consistently $0.00 *and* you have no `ai-plans.toml`,
 create one in the project folder (define your seat/credit plans) so

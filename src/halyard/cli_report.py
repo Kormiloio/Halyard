@@ -139,7 +139,7 @@ def register(app: typer.Typer) -> None:
             None, "--month", help="Billing month as YYYY-MM. Defaults to current month."
         ),
         ledger: bool = typer.Option(
-            False, "--ledger", help="Include allocated seat/credits costs from ai-plans.toml."
+            False, "--ledger", help="Show project costs by basis, including configured plans."
         ),
         outcomes: bool = typer.Option(False, "--outcomes", help="Show outcome bucket totals."),
         by_surface: bool = typer.Option(
@@ -153,6 +153,7 @@ def register(app: typer.Typer) -> None:
         ),
     ) -> None:
         """Show AI usage, cost, and human time summary."""
+        from dataclasses import replace
         from datetime import datetime
 
         from halyard.ai_log import find_project_dir
@@ -162,6 +163,7 @@ def register(app: typer.Typer) -> None:
             check_pricing_staleness,
             format_minutes,
         )
+        from halyard.trust import COST_BASIS_LABELS, session_trust
 
         project_dir = find_project_dir()
         if project_dir is None:
@@ -202,6 +204,22 @@ def register(app: typer.Typer) -> None:
             project_dir, project=project, client=client, all_time=all_time, now=period
         )
         human = build_human_time_report(project_dir, now=period)
+        summary = None
+        if ledger:
+            from halyard.ai_plans import read_ai_plans
+            from halyard.ledger import build_aggregated_ledger, build_ledger
+            from halyard.reports import parse_timeclock
+
+            plans = read_ai_plans(project_dir)
+            tc_entries = parse_timeclock(project_dir / "time.timeclock")
+            if all_time:
+                summary = build_aggregated_ledger(
+                    ai_report.sessions, plans, tc_entries, period_label=ai_report.period_label
+                )
+            else:
+                summary = build_ledger(
+                    ai_report.sessions, plans, tc_entries, year=period.year, month=period.month
+                )
 
         if json_:
             from halyard.attribution import attribution_mix
@@ -231,8 +249,12 @@ def register(app: typer.Typer) -> None:
                 "attribution": attribution_mix(ai_report.sessions),
                 "unattributed_count": ai_report.unattributed_count,
             }
+            if summary is not None:
+                payload["ledger"] = summary
             if json_sessions:
-                payload["sessions"] = ai_report.sessions
+                payload["sessions"] = [
+                    replace(s, cost_basis=session_trust(s)) for s in ai_report.sessions
+                ]
             emit(payload)
             return
 
@@ -358,41 +380,23 @@ def register(app: typer.Typer) -> None:
                 mins = format_minutes(time_bucket.minutes)
                 console.print(f"  {escape(time_bucket.label):<32} [cyan]{mins}[/]")
 
-        if ledger:
-            from halyard.ai_plans import read_ai_plans
-            from halyard.ledger import build_ledger
-            from halyard.reports import parse_timeclock
-
-            plans = read_ai_plans(project_dir)
-            if plans:
-                tc_entries = parse_timeclock(project_dir / "time.timeclock")
-                summary = build_ledger(
-                    ai_report.sessions,
-                    plans,
-                    tc_entries,
-                    year=period.year,
-                    month=period.month,
+        if summary is not None:
+            console.print(f"\n[bold]AI Work Ledger — {summary.period_label}[/]")
+            console.print(f"  Total  [bold green]${summary.total_usd:.4f}[/]")
+            for entry in summary.entries:
+                inferred_note = (
+                    " [dim](inferred project)[/]" if entry.has_inferred_attribution else ""
                 )
-                console.print(f"\n[bold]AI Work Ledger — {summary.period_label}[/]")
+                sessions_label = "session" if entry.sessions == 1 else "sessions"
                 console.print(
-                    f"  Direct API  [green]${summary.total_direct_usd:.2f}[/]  "
-                    f"Allocated  [yellow]${summary.total_allocated_usd:.2f}[/]  "
-                    f"Total  [bold green]${summary.total_usd:.2f}[/]"
+                    f"  {escape(entry.project):<32} [green]${entry.total_usd:.4f}[/]  "
+                    f"{entry.sessions} {sessions_label}  [dim]{entry.trust}[/]{inferred_note}"
                 )
-                for entry in summary.entries:
-                    trust_color = "yellow" if entry.trust in ("allocated", "mixed") else "green"
-                    inferred_note = " [dim](inferred)[/]" if entry.has_inferred_attribution else ""
-                    console.print(
-                        f"  {entry.project:<32} "
-                        f"[{trust_color}]${entry.total_usd:.2f}[/]  "
-                        f"{entry.sessions} sessions  "
-                        f"[dim]{entry.trust}[/]{inferred_note}"
-                    )
-            else:
-                console.print(
-                    "\n[dim]No ai-plans.toml configured. "
-                    "Add plans to see seat/credits allocation.[/]"
-                )
+                for basis, amount in entry.cost_by_basis.items():
+                    usd = f"${amount.usd:.4f}" if basis not in {"missing", "unallocated"} else "—"
+                    console.print(f"    {COST_BASIS_LABELS[basis]}  {usd}  ({amount.sessions})")
+            if not plans:
+                console.print("  [dim]Configure ai-plans.toml to allocate subscription costs.[/]")
 
         from halyard.ai_log import unattributed_log_count
 

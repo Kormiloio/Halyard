@@ -33,6 +33,11 @@ Guarantees:
   change meaning under you.
 - **Old lines always parse.** A line written by an older Halyard is
   forever readable by a newer one.
+- **Cost basis.** `cost_basis=captured|calculated|manual` is optional.
+  It describes the amount on the session line independently of `billing`.
+  It denotes an amount supplied by the tool, calculated from local rates,
+  or entered by a user, respectively. An explicit recorded zero with a
+  basis is preserved. Older lines without a basis still parse.
 - **Unknown tokens are preserved, not dropped** (shipped, v2.75).
   This is the **documented extension point**: a consumer (including
   Halyard-Enterprise) may add its own well-formed `key=value` tokens
@@ -51,15 +56,24 @@ additive-only**; a documented key does not change type or meaning
 under you. This is the contract for CI, scripts, and programmatic
 consumers.
 
+`report --json --json-sessions` exposes each session's resolved `cost_basis`,
+including `local`, `missing`, and `unknown`. `report --ledger --json` adds
+`ledger.cost_by_basis` to the summary and `cost_by_basis` to each project row.
+`evidence --json` exposes the summary as `cost.by_basis`. These maps are keyed
+by basis and contain `{sessions, usd}` objects. `allocated` and `unallocated`
+apply to report-time plan attribution. `missing` and `unallocated` contribute
+zero to subtotals because no dollar amount was available or allocated.
+`direct_usd` and `total_direct_usd` remain non-plan subtotals that can contain
+several cost bases.
+
 ## What is NOT contractual
 
 - The SQLite cache (`~/.halyard`) — a rebuildable read-model, schema
   may change freely; never read it directly, read the log or `--json`.
 - Internal Python module layout, function signatures, TUI/dashboard
   HTML.
-- Trust-label *wording* may refine; the *distinctions* (captured /
-  calculated / allocated / inferred / mixed / unallocated) are
-  stable.
+- Display labels may refine. Cost bases in the JSON maps and the distinction
+  between cost basis and inferred project attribution are stable.
 
 ## Attribution semantics
 

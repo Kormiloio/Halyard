@@ -260,10 +260,13 @@ ledger allocates plan cost to projects by session count, active minutes, or
 manual weight — not at capture time, but at report time.
 
 ### Trust label
-Every cost figure carries a trust level: **captured** (real token data),
-**calculated** (derived from pricing table), **allocated** (proportioned from
-a plan), or **inferred** (estimated). Reports and dashboards show trust labels
-so users understand what they're looking at.
+The cost basis tells users how Halyard obtained a dollar amount. **Captured**
+means the tool supplied the amount, **calculated** means Halyard used its pricing
+table, and **allocated** means Halyard assigned it from a configured plan.
+Manual values, local inference, missing amounts, and historical amounts with
+unknown provenance have their own labels. The project ledger breaks down the
+amount and session count by basis so users can reconcile a month against their
+tool's usage or billing statement. **Inferred** describes project attribution.
 
 Since v2.65, **project attribution carries an equivalent confidence
 label** — `timer` (the user declared it) > `mapped` (explicit

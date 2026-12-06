@@ -160,7 +160,7 @@ def test_b16_pinned_period_excludes_expired_plan(tmp_path: Path) -> None:
         ledger_month=5,
     )
     assert "$0.0000" in appendix
-    assert "Allocated plans" not in appendix
+    assert "Plan allocation" not in appendix
 
 
 def test_b16_unpinned_legacy_caller_still_uses_min_start(tmp_path: Path) -> None:
@@ -173,8 +173,7 @@ def test_b16_unpinned_legacy_caller_still_uses_min_start(tmp_path: Path) -> None
         "May 2026",
     )
     # min(start) = April -> plan still active -> allocation present.
-    assert "Allocated plans" in appendix
-    assert "$200.0000" in appendix
+    assert "| Plan allocation | $200.0000 | 1 |" in appendix
 
 
 def test_b16_pinned_active_plan_still_allocates(tmp_path: Path) -> None:
@@ -195,5 +194,4 @@ def test_b16_pinned_active_plan_still_allocates(tmp_path: Path) -> None:
         ledger_year=2026,
         ledger_month=5,
     )
-    assert "Allocated plans" in appendix
-    assert "$200.0000" in appendix
+    assert "| Plan allocation | $200.0000 | 1 |" in appendix

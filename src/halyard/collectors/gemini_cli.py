@@ -273,6 +273,7 @@ def handle_agent_stop() -> int:
         input_tokens=net_input,
         output_tokens=output_tokens,
         cost_usd=cost,
+        cost_basis="calculated" if cost else None,
         project=_gc_project,
         cache_read=cache_tokens or None,
         tokens_available=tokens_available,

@@ -1,107 +1,52 @@
 # Trust Model
 
-Halyard reports include a **trust label** on every cost figure. The label tells you how the number was produced and how much confidence you should have in it. This matters when sharing costs with clients or making decisions based on reported spend.
+Halyard's cost basis describes where a dollar amount came from. Cost basis
+and project attribution answer separate questions.
 
-## Labels
+| Basis | Meaning |
+|---|---|
+| `captured` | The tool supplied the USD amount. It can differ from the eventual provider bill. |
+| `calculated` | Halyard used its local pricing table. For a subscription tool, this can be an API-rate equivalent of the usage. |
+| `allocated` | Halyard assigned part of a configured plan to the session. |
+| `manual` | The amount was supplied explicitly, such as with `record-session --cost`. |
+| `local` | Halyard identified on-device inference with zero provider cost. |
+| `unknown` | The ledger contains a dollar amount whose source is unavailable. |
+| `missing` | Halyard has no dollar amount for the session. |
+| `unallocated` | A matched plan supplied no allocation. |
+| `mixed` | The total contains sessions with multiple cost bases. |
 
-### `captured`
+Project attribution can be inferred from timeclock overlap. Use
+`halyard confirm-attribution` to review it. Confirming a project doesn't
+change the dollar basis.
 
-The cost was recorded directly from an API response at session end. The tool reported back the token counts; Halyard applied the pricing table that was current at that moment and stored the result in `ai-sessions.log`.
+## Reconcile a project
 
-This is the highest-confidence figure. It is a direct measurement, not a derivation.
+Run these from the Halyard project or hub directory that holds the ledger.
 
-**When you see it:** Direct API billing (`billing=api`) — Anthropic API, Google AI Studio, OpenAI API.
-
----
-
-### `calculated`
-
-The cost was derived from captured token counts using Halyard's local pricing table. The tokens are real; the dollar figure is a calculation.
-
-This is effectively the same as `captured` for practical purposes — the only uncertainty is whether the pricing table was up to date at capture time. Run `halyard update-pricing` regularly to keep it fresh.
-
-**When you see it:** Sessions where tokens were captured but cost was not supplied directly.
-
----
-
-### `allocated`
-
-The cost is a share of a monthly subscription or seat plan. No per-session cost exists; Halyard divides the monthly plan cost across sessions using the configured allocation rule (`active_minutes`, `session_count`, or `credits`).
-
-Allocated costs are **estimates**, not invoiced charges. They answer: "If I paid $200/month for Claude Max and did 40% of my active minutes on the `acme:auth` project, then roughly $80 of that seat belongs to `acme:auth`."
-
-These figures never appear in `ai-sessions.log`. They are computed at report time and exist only in the analytics layer.
-
-**When you see it:** Seat subscriptions (Claude Max, GitHub Copilot) and credit-based tools (Cursor, Factory) when configured in `ai-plans.toml`.
-
----
-
-### `inferred`
-
-The project attribution for this session was inferred from an overlapping `time.timeclock` entry rather than being explicitly recorded. The cost figure itself may be captured or allocated — `inferred` refers to the attribution, not the cost.
-
-Use `halyard confirm-attribution` to review and confirm or reject inferred attributions. Once confirmed, the project is written into `ai-sessions.log` and the label becomes `captured` or `allocated`.
-
-**When you see it:** Sessions captured without a `project=` tag that matched an unambiguous timeclock window.
-
----
-
-### `mixed`
-
-The project has both direct API cost (captured) and allocated seat/credit cost. Halyard shows the breakdown and labels the total `mixed`.
-
----
-
-### `unallocated`
-
-A seat plan session with `allocation = "manual"` — no automatic allocation was applied. The session is counted but its monetary contribution to the total is zero until you provide manual overrides.
-
----
-
-## In reports
-
-```
-halyard report --ledger
+```sh
+halyard report --ledger --month 2026-05 --project acme:auth
+halyard report --ledger --month 2026-05 --project acme:auth --json --json-sessions
+halyard evidence --month 2026-05 --project acme:auth
 ```
 
-Each project row shows its trust label:
+Compare the session count, dates, and token totals with the tool's usage
+record. Compare tool-reported dollars with the provider statement. Review
+pricing-table estimates against the usage and local model rates. For a
+subscription shared across projects, run the ledger for the entire month
+without a project or client filter so the allocation includes all projects.
+The session array represents amounts before plan allocation and can contain
+local paths and notes. Use the evidence export when sharing aggregate data.
 
-```
-acme:auth      $58.01  14 sessions  mixed      (some inferred)
-acme:dash      $12.34   6 sessions  captured
-globex:reports  $0.00   3 sessions  unallocated
-```
+## Invoices and evidence
 
-## In invoices
+`halyard invoice acme --include-ai-evidence` uses the same basis labels in
+its appendix. The standalone `halyard evidence` output includes a keyless
+SHA-256 digest of the markdown body. A recipient can recompute the digest
+to check that the body matches the expected digest. Authorship requires
+separate evidence.
 
-```
-halyard invoice acme --include-ai-evidence
-```
-
-The AI evidence appendix groups costs by type and includes a footnote explaining what `allocated` and `inferred` mean. Clients receive an honest picture of what is measured directly versus what is estimated.
-
-## In evidence artifacts and attestable appendices
-
-`halyard evidence` (v2.68, OSS) emits the same appendix as a standalone
-artifact plus a keyless `sha256:` digest. Mirroring the v2.40 hash-vs-hmac
-distinction: this digest is **tamper-evident** (the author can publish it; anyone
-can re-hash the file to detect post-hoc edits) but is **not** a signature and
-does **not** prove authorship. The artifact says so in plain text — no
-overclaiming. It does not turn allocated or inferred values into captured facts;
-the trust labels still tell the reader which numbers were measured, calculated,
-allocated, or inferred.
-
-Cryptographic attestation — a *signed*, cross-party-verifiable appendix whose
-value is a recipient trusting the signer — is a Halyard Enterprise feature
-(`Kormiloio/Halyard-Enterprise`, the moved v2.19), deliberately out of OSS
-scope. Signing proves the evidence packet matches the local ledger snapshot; it
-still does not reclassify allocated/inferred numbers as captured.
-
-## Design principle
-
-The trust hierarchy exists because client-facing evidence should be honest about what is known versus estimated. A `captured` cost of $12.34 means exactly that. An `allocated` cost of $45.00 means "we believe roughly $45 of the $200 seat cost belongs here, based on how the time was distributed."
-
-Neither is wrong. They are different kinds of information, and Halyard is explicit about which kind you are looking at.
+Halyard Enterprise provides signed appendices. A signature can bind the
+packet to a signer and ledger snapshot while preserving each cost basis.
 
 ## State-file integrity
 

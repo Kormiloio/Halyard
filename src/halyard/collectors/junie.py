@@ -125,7 +125,9 @@ def _events_size(session_id: str) -> int:
         return 0
 
 
-def _aggregate_usage(session_id: str) -> tuple[int, int, int, float, str | None, datetime | None]:
+def _aggregate_usage(
+    session_id: str,
+) -> tuple[int, int, int, float | None, str | None, datetime | None]:
     """Sum token usage across a session's events.
 
     Returns ``(input, output, cache, cost, model, last_event_time)``. The
@@ -134,11 +136,11 @@ def _aggregate_usage(session_id: str) -> tuple[int, int, int, float, str | None,
     """
     path = _events_path(session_id)
     if not path.exists():
-        return 0, 0, 0, 0.0, None, None
+        return 0, 0, 0, None, None, None
 
     per_model: dict[str, int] = {}
     total_in = total_out = total_cache = 0
-    cost = 0.0
+    cost: float | None = None
     last_ts: datetime | None = None
 
     for raw in iter_bounded_lines(path, label="junie events"):
@@ -169,7 +171,7 @@ def _aggregate_usage(session_id: str) -> tuple[int, int, int, float, str | None,
             total_cache += tcache
             value = usage.get("cost")
             if isinstance(value, (int, float)) and not isinstance(value, bool):
-                cost += float(value)
+                cost = (cost or 0.0) + float(value)
             if model_name:
                 per_model[model_name] = per_model.get(model_name, 0) + tin + tout
 
@@ -222,7 +224,8 @@ def _build_session(entry: dict[str, Any]) -> AiSession | None:
         input_tokens=tin,
         output_tokens=tout,
         cache_read=tcache or None,
-        cost_usd=0.0 if local else round(cost, 6),
+        cost_usd=0.0 if local else round(cost or 0.0, 6),
+        cost_basis="captured" if not local and cost is not None else None,
         project=project,
         job_id=f"junie:{session_id}",
         billing="local" if local else "api",

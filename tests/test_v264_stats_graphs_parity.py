@@ -174,7 +174,7 @@ def test_moat_panels_still_present_with_parity_surface(tmp_path: Path) -> None:
     assert 'data-panel="moat"' in html
     assert 'data-panel="usage"' in html
     assert "acme:auth" in html
-    assert "captured · moat" in html  # cost card retained, labelled moat
+    assert "API session amounts" in html
 
 
 # 7. TUI information parity ---------------------------------------------------

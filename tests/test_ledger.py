@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -72,7 +73,7 @@ def _credits_plan(
 
 
 def test_direct_api_uses_captured_cost() -> None:
-    sessions = [_session(tool="claude-api", cost=2.50)]
+    sessions = [replace(_session(tool="claude-api", cost=2.50), cost_basis="captured")]
     summary = build_ledger(sessions, [_api_plan()], [], year=2026, month=5)
 
     assert len(summary.entries) == 1

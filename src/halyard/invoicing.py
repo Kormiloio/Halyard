@@ -297,6 +297,7 @@ def render_ai_evidence_appendix(
         return "\n\n---\n\n## AI Usage Evidence\n\nNo AI sessions recorded for this period.\n"
 
     from halyard.ledger import build_aggregated_ledger, build_ledger
+    from halyard.trust import COST_BASIS_LABELS
 
     if aggregate_months:
         # v5.19/B-evidence: a $100/month subscription with sessions in two
@@ -348,26 +349,21 @@ def render_ai_evidence_appendix(
 
     lines += [
         "",
-        "| Cost | Amount | Basis |",
+        "| Cost basis | Amount | Sessions |",
         "|---|---|---|",
     ]
-    if summary.total_direct_usd > 0:
-        lines.append(
-            f"| Direct API | ${summary.total_direct_usd:.4f} | captured from API responses |"
-        )
-    if summary.total_allocated_usd > 0:
-        lines.append(
-            f"| Allocated plans | ${summary.total_allocated_usd:.4f}"
-            " | subscription plan allocation |"
-        )
+    for basis, amount in summary.cost_by_basis.items():
+        usd = f"${amount.usd:.4f}" if basis not in {"missing", "unallocated"} else "—"
+        lines.append(f"| {COST_BASIS_LABELS[basis]} | {usd} | {amount.sessions} |")
     lines.append(f"| **Total AI cost** | **${summary.total_usd:.4f}** | |")
 
     notes: list[str] = []
-    if summary.total_allocated_usd > 0:
+    if "calculated" in summary.cost_by_basis:
         notes.append(
-            "Allocated costs are estimates derived from configured subscription plans "
-            "and are not direct per-session charges."
+            "Pricing-table amounts estimate usage at local rates. Provider bills may differ."
         )
+    if "allocated" in summary.cost_by_basis:
+        notes.append("Allocated costs are estimates derived from configured subscription plans.")
     if any(e.has_inferred_attribution for e in summary.entries):
         notes.append(
             "Some sessions have project attribution inferred from timeclock overlap "
