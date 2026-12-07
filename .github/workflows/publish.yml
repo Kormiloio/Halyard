@@ -20,6 +20,12 @@ name: Publish to PyPI
 # The trailing comment records the human-readable version for review/renovate.
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing version tag to publish (for example v0.2.14)"
+        required: true
+        type: string
   push:
     tags:
       - "v*.*.*"
@@ -28,6 +34,8 @@ jobs:
   build-and-publish:
     runs-on: ubuntu-latest
     environment: pypi
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
       # Defining job-level permissions makes every omitted permission
       # *unavailable*, so `actions/checkout` would otherwise fail to read
@@ -38,6 +46,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -51,16 +61,20 @@ jobs:
 
       - name: Verify the git tag matches the pyproject version
         # A v*.*.* tag must name the version it ships. tomllib is stdlib on
-        # 3.11+. GITHUB_REF_NAME is the tag (e.g. "v0.2.1"); strip the leading
+        # 3.11+. RELEASE_TAG is the selected tag (e.g. "v0.2.1"); strip the leading
         # "v" and compare. A mismatch here means the tag and the artifact would
         # disagree — fail before the artifact is built or published.
         run: |
           PKG_VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a version tag such as v0.2.14."
+            exit 1
+          fi
+          TAG_VERSION="${RELEASE_TAG#v}"
           echo "pyproject version: $PKG_VERSION"
-          echo "git tag:           $GITHUB_REF_NAME (version part: $TAG_VERSION)"
+          echo "git tag:           $RELEASE_TAG (version part: $TAG_VERSION)"
           if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject version $PKG_VERSION — refusing to publish."
+            echo "::error::Tag $RELEASE_TAG does not match pyproject version $PKG_VERSION — refusing to publish."
             exit 1
           fi
 
