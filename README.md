@@ -463,7 +463,7 @@ invocation produces no data rather than wrong data.
 This project uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) for spec-driven development. Every feature lives as a change folder under `openspec/changes/` with a proposal, specs, design, and task checklist.
 
 > **Versioning note:** the published PyPI package is `0.x` (currently
-> `0.2.12`). The `vN.x` identifiers below (e.g. `v2.24`) are internal
+> `0.2.13`). The `vN.x` identifiers below (e.g. `v2.24`) are internal
 > OpenSpec changeset IDs, **not** release versions — they track
 > design history, not what you `pipx install`.
 

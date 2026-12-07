@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.13] — 2026-12-07
+
+### Changed
+
+- Carry cost provenance through capture, reports, the dashboard, ledger, and
+  invoice evidence, with amounts and session counts by cost basis (v5.47).
+- Align MCP spend aggregation with the ledger's cost calculations.
+- Refresh dependencies and GitHub Actions, check lockfile consistency in CI,
+  and install the Linux CI environment from the lockfile (v5.45–v5.46).
+- Reconcile product documentation and archive completed OpenSpec changes.
+
+### Fixed
+
+- Retry active-timer file removal on Windows sharing violations.
+- Isolate tests from ambient user state and address dependency security advisories.
+- Align the package's runtime version constant with the release version.
+
 ## [0.2.12] — 2026-09-08
 
 ### Changed
