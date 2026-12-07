@@ -8,6 +8,7 @@ import os
 import socket
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 _DEFAULT_HOST = "127.0.0.1"
 _DEFAULT_PORT = 4318
@@ -183,12 +184,12 @@ def start_timer(project_dir: Path, project: str) -> dict[str, Any] | None:
 
 
 def stop_timer(project_dir: Path) -> dict[str, Any] | None:
-    response = _request(
-        "POST",
-        "/v1/state/timer",
-        payload={"action": "stop", "project_dir": str(project_dir)},
-        token=True,
-    )
+    payload = {"action": "stop", "project_dir": str(project_dir), "request_id": uuid4().hex}
+    response = _request("POST", "/v1/state/timer", payload=payload, token=True)
+    if response is None or response[0] >= 500:
+        # Reuse the operation ID across the transport fallback and this retry.
+        # The Hub retains its committed result before sending response bytes.
+        response = _request("POST", "/v1/state/timer", payload=payload, token=True)
     if response is None:
         return None
     status, data = response

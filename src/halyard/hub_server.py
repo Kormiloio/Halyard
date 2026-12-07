@@ -42,6 +42,7 @@ _IDLE_TTL = timedelta(minutes=10)
 # local client spamming distinct session ids cannot grow memory without bound.
 # Oldest-by-last-update entries are evicted; a real editor has very few live.
 _MAX_OTEL_SESSIONS = 1000
+_MAX_STOP_RESULTS = 256
 _MAX_SSE_CONNECTIONS = 32  # v5.19/B4: bound SSE worker threads
 # v5.19/B4: AF_UNIX peer-cred is available only on POSIX (not Windows TCP).
 _AF_UNIX_AVAILABLE = hasattr(socket, "AF_UNIX")
@@ -332,6 +333,8 @@ class HubServer:
         self._otel_acc: dict[str, _SessionAcc] = {}
         self._write_queue: deque[AiSession] = deque()
         self._lock = threading.Lock()
+        self._timer_lock = threading.Lock()
+        self._stop_results: dict[tuple[Path, str], dict[str, Any]] = {}
         self._server: ThreadingHTTPServer | None = None
         self._unix_server: socketserver.BaseServer | None = None
         self._stop = threading.Event()
@@ -352,6 +355,33 @@ class HubServer:
         # v4.2: Active state tracking
         self.state = ActiveState()
         self._load_state()
+
+    def _stop_timer_once(self, project_dir: Path, request_id: str | None) -> dict[str, Any]:
+        """Replay a recent committed stop when a caller lost its response."""
+        from halyard.orchestration import stop_timer
+
+        key = (project_dir.resolve(), request_id) if request_id is not None else None
+        with self._timer_lock:
+            if key is not None and key in self._stop_results:
+                return self._stop_results[key]
+            result = stop_timer(project_dir, direct=True)
+            with self._lock:
+                self.state.project = None
+                self.state.started_at = None
+                self.state.timeclock = None
+            payload = {
+                "was_running": result.was_running,
+                "project": result.slug,
+                "elapsed_seconds": result.elapsed_seconds,
+                "backfill_count": result.backfill_count,
+            }
+            if key is not None:
+                if len(self._stop_results) >= _MAX_STOP_RESULTS:
+                    del self._stop_results[next(iter(self._stop_results))]
+                self._stop_results[key] = payload
+            self.emit("timer_stopped", {})
+            self.emit("timer_updated", self._state_payload())
+            return payload
 
     def _sse_acquire(self) -> bool:
         with self._lock:
@@ -882,7 +912,7 @@ class HubServer:
 
                     from halyard.ai_log import find_project_dir
                     from halyard.hub import find_hub
-                    from halyard.orchestration import TimerAlreadyRunning, start_timer, stop_timer
+                    from halyard.orchestration import TimerAlreadyRunning, start_timer
 
                     # v5.19/B5-followup: a rejected client-supplied target is a
                     # 400, not a silent fall-back to the hub's ledger.
@@ -902,37 +932,32 @@ class HubServer:
                         if not project:
                             self._respond_error(HTTPStatus.BAD_REQUEST, "missing project")
                             return
-                        try:
-                            timer = start_timer(target_dir, project, direct=True)
-                        except TimerAlreadyRunning as exc:
-                            self._respond_json(
-                                HTTPStatus.CONFLICT,
-                                {"error": "already running", "project": exc.slug},
-                            )
-                            return
-                        with hub._lock:
-                            hub.state.project = project
-                            hub.state.started_at = _parse_timer_started(timer.started)
-                            hub.state.timeclock = timer.timeclock
-                        hub.emit("timer_started", {"project": project})
-                        hub.emit("timer_updated", hub._state_payload())
+                        with hub._timer_lock:
+                            try:
+                                timer = start_timer(target_dir, project, direct=True)
+                            except TimerAlreadyRunning as exc:
+                                self._respond_json(
+                                    HTTPStatus.CONFLICT,
+                                    {"error": "already running", "project": exc.slug},
+                                )
+                                return
+                            with hub._lock:
+                                hub.state.project = project
+                                hub.state.started_at = _parse_timer_started(timer.started)
+                                hub.state.timeclock = timer.timeclock
+                            hub.emit("timer_started", {"project": project})
+                            hub.emit("timer_updated", hub._state_payload())
                     elif action == "stop":
-                        result = stop_timer(target_dir, direct=True)
-                        with hub._lock:
-                            hub.state.project = None
-                            hub.state.started_at = None
-                            hub.state.timeclock = None
-                        hub.emit("timer_stopped", {})
-                        hub.emit("timer_updated", hub._state_payload())
-                        self._respond_json(
-                            HTTPStatus.OK,
-                            {
-                                "was_running": result.was_running,
-                                "project": result.slug,
-                                "elapsed_seconds": result.elapsed_seconds,
-                                "backfill_count": result.backfill_count,
-                            },
-                        )
+                        request_id = data.get("request_id")
+                        if request_id is not None and (
+                            not isinstance(request_id, str)
+                            or len(request_id) != 32
+                            or any(c not in "0123456789abcdef" for c in request_id)
+                        ):
+                            self._respond_error(HTTPStatus.BAD_REQUEST, "invalid request_id")
+                            return
+                        result = hub._stop_timer_once(target_dir, request_id)
+                        self._respond_json(HTTPStatus.OK, result)
                         return
                     else:
                         self._respond_error(HTTPStatus.BAD_REQUEST, "unknown action")

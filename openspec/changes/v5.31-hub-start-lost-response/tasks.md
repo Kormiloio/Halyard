@@ -44,7 +44,7 @@
 
 ## Out of scope (recorded, not done)
 
-- [ ] `stop_timer` has the mirror-image race: the hub clears state, the
+- [x] Addressed in v5.49. `stop_timer` had the mirror-image race: the hub clears state, the
       response is lost, `_try_stop_timer_via_hub` returns `None`, and the
       local fallback reports `was_running=False` — telling the user
       nothing was running when their command did stop the timer. Less

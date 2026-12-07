@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recover the original timer-stop result after a lost Hub response, including
+  elapsed time and attribution backfill count. Immediate retries avoid a second
+  clock-out and preserve any timer started after the original stop.
 - Service installation works from any directory with registered session sources,
   matching the dashboard's aggregate view. `--project-dir` selects one project.
 - Service installation prints a complete authenticated URL that can be copied
