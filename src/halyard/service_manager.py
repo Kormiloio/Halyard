@@ -14,7 +14,7 @@ class ServiceProvider(ABC):
         self.label = label
 
     @abstractmethod
-    def install(self, project_dir: Path, port: int) -> str:
+    def install(self, project_dir: Path | None, port: int) -> str:
         """Install and start the service. Returns the dashboard URL."""
         pass
 

@@ -14,7 +14,7 @@ class SystemdProvider(ServiceProvider):
         super().__init__(label)
         self.unit_path = Path.home() / ".config" / "systemd" / "user" / f"{label}.service"
 
-    def install(self, project_dir: Path, port: int) -> str:
+    def install(self, project_dir: Path | None, port: int) -> str:
         from halyard.cli_hooks import _halyard_exe
 
         halyard_exe = _halyard_exe()
@@ -68,15 +68,15 @@ class SystemdProvider(ServiceProvider):
             pass
         return DASHBOARD_PORT
 
-    def _unit_file(self, halyard_exe: str, project_dir: Path, port: int) -> str:
+    def _unit_file(self, halyard_exe: str, project_dir: Path | None, port: int) -> str:
         exe = _sd_quote(str(halyard_exe))
-        proj = _sd_quote(str(project_dir))
+        scope = f" --project-dir {_sd_quote(str(project_dir))}" if project_dir else ""
         return f"""[Unit]
 Description=Halyard Dashboard Service
 After=network.target
 
 [Service]
-ExecStart={exe} dashboard --project-dir {proj} --port {port}
+ExecStart={exe} dashboard{scope} --port {port}
 Restart=always
 
 [Install]

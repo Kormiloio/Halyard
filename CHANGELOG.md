@@ -6,6 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.14] — 2026-12-07
+
+### Added
+
+- `halyard service url` prints the authenticated dashboard link using the
+  installed service port. `--port` retrieves a link for a foreground dashboard.
+- Document background services, Linux logout persistence, and remote dashboard
+  access through SSH, including occupied ports and token authentication.
+
+### Fixed
+
+- Service installation works from any directory with registered session sources,
+  matching the dashboard's aggregate view. `--project-dir` selects one project.
+- Service installation prints a complete authenticated URL that can be copied
+  into a browser.
+
 ## [0.2.13] — 2026-12-07
 
 ### Changed

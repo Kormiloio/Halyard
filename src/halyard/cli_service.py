@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 
@@ -14,29 +16,36 @@ app = typer.Typer(
 
 @app.command(name="install")
 def service_install(
-    port: int = typer.Option(7432, "--port", help="Port for the background dashboard."),
+    port: int = typer.Option(7432, "--port", min=1, max=65535, help="Dashboard port."),
+    project_dir: Path | None = typer.Option(
+        None, "--project-dir", help="Show one project instead of all registered sources."
+    ),
 ) -> None:
-    """Install Halyard as a login service."""
-    from halyard.ai_log import find_project_dir
-    from halyard.hub import find_hub
-    from halyard.service import install_service
+    """Install the dashboard as a login service, from any directory."""
+    from halyard.reports import aggregate_session_dirs
+    from halyard.service import dashboard_url, install_service
 
-    project_dir = find_project_dir() or find_hub()
-    if project_dir is None:
+    if project_dir is not None:
+        project_dir = project_dir.resolve()
+        if not (project_dir / "halyard.toml").is_file():
+            console.print("[bold red]Error:[/] --project-dir must contain halyard.toml.")
+            raise typer.Exit(code=1)
+    elif not aggregate_session_dirs():
         console.print(
-            "[bold red]Error:[/] No Halyard project or hub found. "
-            "Run [bold]halyard init[/] or [bold]halyard set-hub[/] first."
+            "[bold red]Error:[/] No Halyard project found. Run [bold]halyard init[/] "
+            "first, or use [bold]--project-dir[/] for an existing project."
         )
         raise typer.Exit(code=1)
 
     try:
-        url = install_service(project_dir, port=port)
+        url = dashboard_url(port)
+        install_service(project_dir, port=port)
     except Exception as exc:
         console.print(f"[bold red]Error:[/] {exc}")
         raise typer.Exit(code=1) from exc
 
     console.print("[bold green]Service installed.[/] Halyard will start at login.")
-    console.print(f"  Dashboard: [bold cyan]{url}[/]")
+    typer.echo(f"Dashboard: {url}")
     console.print("\nTo uninstall: [bold]halyard service uninstall[/]")
 
 
@@ -68,6 +77,22 @@ def service_status_cmd() -> None:
             console.print(f"[bold green]Running[/]  {info}")
         else:
             console.print(f"[yellow]Stopped[/]  {info}")
+    except Exception as exc:
+        console.print(f"[bold red]Error:[/] {exc}")
+        raise typer.Exit(code=1) from exc
+
+
+@app.command(name="url")
+def service_url(
+    port: int | None = typer.Option(
+        None, "--port", min=1, max=65535, help="Override the installed service port."
+    ),
+) -> None:
+    """Print the authenticated dashboard URL for this machine."""
+    from halyard.service import dashboard_url
+
+    try:
+        typer.echo(dashboard_url(port))
     except Exception as exc:
         console.print(f"[bold red]Error:[/] {exc}")
         raise typer.Exit(code=1) from exc

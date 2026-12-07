@@ -158,3 +158,68 @@ halyard doctor --json
 
 Share the JSON output in a bug report. It should contain setup metadata only,
 not prompts, transcripts, or source code.
+
+## Background dashboard on macOS and Linux
+
+With registered session sources, install from any directory. The default view
+aggregates registered projects and the hub. Choose an available port.
+
+```bash
+halyard service install --port 7433
+halyard service status
+halyard service url
+```
+
+Open the full URL printed by install or url, including its `?token=...` query.
+An address without that query returns 401 until your browser has authenticated.
+Treat that link as a local access credential.
+
+To scope the service to one project, supply `--project-dir` with the directory
+containing its `halyard.toml`. Existing service definitions retain their scope.
+To replace a definition, run `halyard service uninstall`, then install again
+with the desired options.
+
+On Linux, the service runs under your systemd user manager and restarts after
+failure. To keep it running after logout and start it at boot, enable lingering
+for your account on that Linux machine. This may require administrator access.
+
+```bash
+loginctl enable-linger "$USER"
+loginctl show-user "$USER" -p Linger
+```
+
+The result should be `Linger=yes`. On macOS the LaunchAgent runs while the user
+is logged in. Closing the installer terminal leaves either service running.
+
+To stop and remove the background service, run `halyard service uninstall`.
+Foreground `halyard dashboard` runs until interrupted or its terminal closes.
+Installed capture hooks run independently when supported AI tools invoke them.
+
+## View a remote dashboard through SSH
+
+On the remote Linux PC, install the background service and retrieve its link.
+
+```bash
+halyard service install --port 7433
+halyard service url
+```
+
+On your local computer, use the SSH destination you normally use to reach that
+PC in place of `user@remote-host` below.
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes -L 7433:127.0.0.1:7433 user@remote-host
+```
+
+Leave the tunnel running and open the remote command's full authenticated URL
+in your local browser. The remote service keeps running after the tunnel closes.
+Reopen the tunnel when you want to view it again.
+
+If SSH reports `Address already in use`, check for a local dashboard or an old
+SSH tunnel. On macOS, `lsof -nP -iTCP:7433 -sTCP:LISTEN` identifies the listener.
+Choose a free port on both machines, reinstall the remote service with that port,
+and change both port numbers in `-L` to match. Halyard validates the browser's
+Host header, so the local and remote dashboard ports must match.
+
+For a foreground dashboard, use `halyard dashboard --port 7433` on the remote PC.
+Retrieve its link again with `halyard service url --port 7433`.

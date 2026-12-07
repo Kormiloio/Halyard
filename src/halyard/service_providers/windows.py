@@ -10,7 +10,7 @@ from halyard.service_manager import ServiceProvider
 class WindowsProvider(ServiceProvider):
     """Stub provider for Windows Services. Implementation deferred."""
 
-    def install(self, project_dir: Path, port: int) -> str:
+    def install(self, project_dir: Path | None, port: int) -> str:
         raise NotImplementedError("Windows service installation is not yet implemented.")
 
     def uninstall(self) -> bool:

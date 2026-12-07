@@ -2241,6 +2241,15 @@ layers must read from this local source of truth; they do not replace it.
       check, locked sync, ruff, mypy, `2010 passed` under coverage, and
       `pip-audit` clean against the locked set.
 
+## Latest maintenance work
+
+- **v5.48 — Background dashboard setup and access** — service installation
+  uses the dashboard's aggregate discovery from any directory, with explicit
+  project scope available through --project-dir. Installation prints an
+  authenticated URL and service url retrieves it using the configured port.
+  SSH and Linux logout-persistence instructions cover remote dashboard access.
+  Spec in `openspec/changes/v5.48-service-dashboard-access/`.
+
 ## Deferred or gated
 
 - **v3.0 outcome graph** — code-complete (see roadmap entry 54). The only

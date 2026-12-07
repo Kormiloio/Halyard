@@ -222,8 +222,9 @@ halyard usage --range 7d --json   # machine-readable
 halyard report --all --json | jq '.totals.cost_usd'
 halyard budget --json | jq '.[] | select(.month.state=="over")'   # spend gate
 
-# Install the background launchd service (macOS):
+# Install the background service (macOS launchd or Linux systemd):
 halyard service install
+halyard service url    # authenticated dashboard link
 
 # Ask your agent about your own AI work (read-only MCP server):
 pipx inject halyard mcp   # add the MCP extra to the pipx install
@@ -463,9 +464,11 @@ invocation produces no data rather than wrong data.
 This project uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) for spec-driven development. Every feature lives as a change folder under `openspec/changes/` with a proposal, specs, design, and task checklist.
 
 > **Versioning note:** the published PyPI package is `0.x` (currently
-> `0.2.13`). The `vN.x` identifiers below (e.g. `v2.24`) are internal
+> `0.2.14`). The `vN.x` identifiers below (e.g. `v2.24`) are internal
 > OpenSpec changeset IDs, **not** release versions — they track
 > design history, not what you `pipx install`.
+
+For background services and SSH access, see the [dashboard setup guide](./docs/troubleshooting.md#background-dashboard-on-macos-and-linux).
 
 ### Current Focus
 

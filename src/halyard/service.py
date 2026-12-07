@@ -117,7 +117,7 @@ def _load_or_create_token() -> str:
     return token
 
 
-def install_service(project_dir: Path, port: int = 7432) -> str:
+def install_service(project_dir: Path | None, port: int = 7432) -> str:
     """Install and start the service via the appropriate provider."""
     provider = get_provider(PLIST_LABEL)
     return provider.install(project_dir, port)
@@ -136,3 +136,11 @@ def service_status() -> tuple[bool, str]:
     """Return (is_running, message) via the appropriate provider."""
     provider = get_provider(PLIST_LABEL)
     return provider.status()
+
+
+def dashboard_url(port: int | None = None) -> str:
+    """Return an authenticated launch URL for the configured dashboard port."""
+    if port is None:
+        port = get_provider(PLIST_LABEL).get_port()
+    token = _load_or_create_token()
+    return f"http://localhost:{port}/?token={token}"

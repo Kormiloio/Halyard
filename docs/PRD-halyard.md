@@ -1,10 +1,18 @@
 # PRD: Halyard
 
 **Status:** Current public product PRD
-**Last meaningful update:** December 5, 2026
+**Last meaningful update:** December 7, 2026
 **Companion:** [`current-direction.md`](current-direction.md)
 
 ---
+
+## Dashboard setup update — December 7, 2026
+
+Background service installation on macOS and Linux uses registered session
+sources from any directory, matching the aggregate dashboard. Explicit project
+scope remains available with --project-dir. Installation prints an authenticated
+launch URL, and halyard service url retrieves it using the configured port.
+Remote access through SSH and Linux lingering are covered in troubleshooting.
 
 ## Status — December 5, 2026
 

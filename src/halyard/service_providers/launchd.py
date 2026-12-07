@@ -18,7 +18,7 @@ class LaunchdProvider(ServiceProvider):
         self.plist_path = Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
         self.log_path = Path.home() / "Library" / "Logs" / "halyard-dashboard.log"
 
-    def install(self, project_dir: Path, port: int) -> str:
+    def install(self, project_dir: Path | None, port: int) -> str:
         from halyard.cli_hooks import _halyard_exe
 
         halyard_exe = _halyard_exe()
@@ -91,9 +91,14 @@ class LaunchdProvider(ServiceProvider):
             )
         return DASHBOARD_PORT
 
-    def _plist(self, halyard_exe: str, project_dir: Path, port: int) -> str:
+    def _plist(self, halyard_exe: str, project_dir: Path | None, port: int) -> str:
         e_exe = escape(str(halyard_exe))
-        e_project_dir = escape(str(project_dir))
+        scope = ""
+        if project_dir is not None:
+            scope = (
+                "<string>--project-dir</string>\n"
+                f"        <string>{escape(str(project_dir))}</string>"
+            )
         e_port = escape(str(port))
         e_log_path = escape(str(self.log_path))
         return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -106,8 +111,7 @@ class LaunchdProvider(ServiceProvider):
     <array>
         <string>{e_exe}</string>
         <string>dashboard</string>
-        <string>--project-dir</string>
-        <string>{e_project_dir}</string>
+        {scope}
         <string>--port</string>
         <string>{e_port}</string>
     </array>
