@@ -2247,7 +2247,8 @@ layers must read from this local source of truth; they do not replace it.
   transport fallback and one explicit retry. The Hub retains 256 recent results
   and serializes timer mutations, so a replay reports the original elapsed time
   and backfill count while preserving a newer timer. Same-process immediate
-  recovery only. Spec in `openspec/changes/v5.49-hub-stop-lost-response/`.
+  recovery only. Full local suite passed with 2038 tests using isolated user-state
+  paths. Spec in `openspec/changes/v5.49-hub-stop-lost-response/`.
 
 - **v5.48 — Background dashboard setup and access** — service installation
   uses the dashboard's aggregate discovery from any directory, with explicit
