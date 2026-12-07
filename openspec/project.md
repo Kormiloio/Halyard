@@ -2243,6 +2243,12 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.50 — Manual release recovery** — a manual publishing trigger can check
+  out an existing version tag and execute the same release gates. YAML and
+  version validation passed locally. The approved v0.2.14 publication is waiting
+  on GitHub Actions scheduling, with runs reporting queued and no jobs assigned.
+  Spec in `openspec/changes/v5.50-manual-release-recovery/`.
+
 - **v5.49 — Timer-stop result recovery** — client stop operation IDs survive
   transport fallback and one explicit retry. The Hub retains 256 recent results
   and serializes timer mutations, so a replay reports the original elapsed time
