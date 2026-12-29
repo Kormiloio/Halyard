@@ -20,3 +20,10 @@ Halyard SHALL publish only the checked distributions from the same workflow run 
 #### Scenario: Artifact handoff
 - **WHEN** every build gate succeeds
 - **THEN** Halyard must publish only the checked distributions from the same workflow run without checking out the repository again.
+
+### Requirement: Portable release checks
+The release tests SHALL use Git Bash on Windows runners.
+
+#### Scenario: WSL has no distribution
+- **WHEN** Git for Windows is installed and the WSL launcher is present
+- **THEN** the tests execute the real release guards in Git Bash.

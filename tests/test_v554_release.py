@@ -30,7 +30,19 @@ def test_only_upload_job_has_publishing_authority():
     assert "name: distributions" in build and "name: distributions" in publish
 
 
-@pytest.mark.skipif(not shutil.which("bash"), reason="Linux release shell")
+def _release_shell():
+    if sys.platform == "win32":
+        # System32/bash.exe launches WSL, which has no distro on hosted runners.
+        git = shutil.which("git")
+        if git:
+            shell = Path(git).parents[1] / "bin" / "bash.exe"
+            if shell.is_file():
+                return str(shell)
+        return None
+    return shutil.which("bash")
+
+
+@pytest.mark.skipif(not _release_shell(), reason="Requires Bash or Git for Windows")
 @pytest.mark.parametrize(
     "tag,ok", [("v1.2.3", True), ("v1.2.4", False), ("main", False), ("v1.2.3-rc", False)]
 )
@@ -39,7 +51,7 @@ def test_tag_guards(tmp_path, tag, ok):
     for step in ("Validate tag syntax", "Verify the git tag"):
         body = WORKFLOW.split("- name: " + step, 1)[1].split("run: |\n", 1)[1].split("\n\n", 1)[0]
         result = subprocess.run(
-            ["bash", "-ec", textwrap.dedent(body)],
+            [_release_shell(), "-ec", textwrap.dedent(body)],
             cwd=tmp_path,
             env={
                 **os.environ,

@@ -41,7 +41,13 @@ if sys.platform == "win32":
     import msvcrt as _msvcrt
 
     def _acquire_lock(fd: int) -> None:
-        _msvcrt.locking(fd, _msvcrt.LK_LOCK, _LOCK_LENGTH)
+        # msvcrt locks relative to the cursor, which moves on a flushed append.
+        position = os.lseek(fd, 0, os.SEEK_CUR)
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            _msvcrt.locking(fd, _msvcrt.LK_LOCK, _LOCK_LENGTH)
+        finally:
+            os.lseek(fd, position, os.SEEK_SET)
 
     def _acquire_read_lock(fd: int) -> None:
         # Windows _msvcrt.locking does not have a direct shared lock;
@@ -60,6 +66,7 @@ if sys.platform == "win32":
         pass
 
     def _release_lock(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
         _msvcrt.locking(fd, _msvcrt.LK_UNLCK, _LOCK_LENGTH)
 
 else:
@@ -330,7 +337,10 @@ def locked_file(path: Path, mode: str) -> Generator[IO[str], None, None]:
         try:
             yield f
         finally:
-            _release_lock(fd)
+            try:
+                f.flush()
+            finally:
+                _release_lock(fd)
 
 
 @contextmanager
