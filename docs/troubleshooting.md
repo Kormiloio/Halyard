@@ -231,3 +231,12 @@ Host header, so the local and remote dashboard ports must match.
 
 For a foreground dashboard, use `halyard dashboard --port 7433` on the remote PC.
 Retrieve its link again with `halyard service url --port 7433`.
+
+### Redirected dashboard output
+
+When stdout goes to a file, pipe or service journal, startup prints a
+token-free hint. Run `halyard service url --port 7432` in a private terminal
+with the appropriate port. Older service logs may still contain a usable
+URL. Keep them private. To invalidate an exposed URL, stop all Halyard
+services and dashboards, remove `~/.halyard/dashboard.token`, then restart
+them and refresh any integrations that use the token.

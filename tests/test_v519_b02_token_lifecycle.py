@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import stat
-import sys
 from pathlib import Path
 
 import pytest
@@ -96,16 +95,33 @@ def test_concurrent_callers_converge(_home: Path) -> None:
     assert service._token_path().read_text(encoding="utf-8").strip() == first
 
 
-def test_no_world_readable_window_uses_o_excl(_home: Path) -> None:
-    # White-box guard: ensure we create with O_EXCL (race-free) — a stand-in
-    # for "no temp-file-then-chmod window". The function must not leave a
-    # predictable .token.tmp behind.
+def test_private_temporary_file_is_removed(_home: Path) -> None:
     service._load_or_create_token()
     leftovers = list(service._token_path().parent.glob("*.tmp"))
     assert leftovers == [], f"unexpected temp files: {leftovers}"
 
 
-if sys.platform == "win32":  # pragma: no cover - documents the fallback
+def test_concurrent_first_launch_publishes_complete_token(_home, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
 
-    def test_windows_nofollow_is_noop() -> None:
-        assert service._O_NOFOLLOW == 0
+    path = service._token_path()
+    original = os.fdopen
+
+    def observe(fd, *args, **kwargs):
+        # At the start of any write, a reader must never see an empty token.
+        if path.exists():
+            assert service._is_valid_token(path.read_text())
+        return original(fd, *args, **kwargs)
+
+    monkeypatch.setattr(os, "fdopen", observe)
+    ready = Barrier(8)
+
+    def launch(_):
+        ready.wait(timeout=10)
+        return service._load_or_create_token()
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        tokens = set(pool.map(launch, range(8)))
+    assert tokens == {path.read_text()}
+    assert service._is_valid_token(path.read_text())

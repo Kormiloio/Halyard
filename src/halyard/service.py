@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import errno
 import os
 import secrets
 import stat
@@ -13,10 +12,6 @@ from pathlib import Path
 from halyard.service_manager import get_provider
 
 PLIST_LABEL = "io.kormilo.halyard"
-
-# Windows lacks O_NOFOLLOW; 0 is a no-op flag bit there (symlink attacks on
-# the token path are a POSIX-shared-host concern, mitigated by the 0o700 dir).
-_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 
 
 def _token_path() -> Path:
@@ -62,7 +57,7 @@ def _read_token_if_ours(path: Path) -> str | None:
         os.chmod(path, 0o600)  # group/other can see it — tighten, fail closed
     try:
         token = path.read_text(encoding="utf-8").strip()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     return token if _is_valid_token(token) else None
 
@@ -83,38 +78,16 @@ def _force_replace_token(path: Path, token: str) -> str:
 
 
 def _load_or_create_token() -> str:
-    """Return the dashboard auth token, creating it securely if absent.
+    """Publish a complete private credential, including during concurrent repair."""
+    from halyard.ai_log import locked_file
 
-    v5.19/B2: created with ``O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW`` at mode
-    0o600 — the secret is never world-readable for an instant (mode is set at
-    creation, not after), the path cannot be a pre-placed symlink
-    (``O_NOFOLLOW``), and concurrent first-run callers cannot diverge
-    (``O_EXCL``: exactly one process creates it; the losers re-read and return
-    the winner's token, so no client is left holding a token the file no
-    longer matches).
-    """
     path = _token_path()
     _ensure_halyard_dir()
-
-    existing = _read_token_if_ours(path)
-    if existing is not None:
-        return existing
-
-    token = secrets.token_hex(32)
-    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | _O_NOFOLLOW
-    try:
-        fd = os.open(path, flags, 0o600)
-    except OSError as exc:
-        if exc.errno not in (errno.EEXIST, errno.ELOOP):
-            raise
-        # Lost the race, or an untrusted file occupies the path.
+    with locked_file(path.with_suffix(".token.lock"), "a"):
         existing = _read_token_if_ours(path)
         if existing is not None:
-            return existing  # a sibling process created a valid token — use it
-        return _force_replace_token(path, token)  # untrusted occupant — replace
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(token)
-    return token
+            return existing
+        return _force_replace_token(path, secrets.token_hex(32))
 
 
 def install_service(project_dir: Path | None, port: int = 7432) -> str:

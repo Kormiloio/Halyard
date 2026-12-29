@@ -32,8 +32,12 @@ from halyard.ai_log import AiSession
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("interactive", [True, False])
 def test_dashboard_prints_url_with_token(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    interactive: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The URL printed to the user must carry the token query param, so the
     documented quickstart (`halyard dashboard`, then paste the URL) does not
@@ -70,10 +74,15 @@ def test_dashboard_prints_url_with_token(
     monkeypatch.setattr("halyard.hub_server.HubServer", _NoOpHub)
     monkeypatch.setattr("halyard.hub_client.hub_port", lambda: 0)
 
+    monkeypatch.setattr("sys.stdout.isatty", lambda: interactive)
     url = dashboard.run_dashboard(tmp_path, port=0)
     out = capsys.readouterr().out
     assert "?token=tok-abc-123" in url
-    assert "?token=tok-abc-123" in out
+    if interactive:
+        assert "?token=tok-abc-123" in out
+    else:
+        assert "tok-abc-123" not in out
+        assert "service url --port 12345" in out
 
 
 def test_dashboard_eaddrinuse_message_no_phantom_command(

@@ -9,6 +9,7 @@ import hmac
 import html
 import math
 import socket
+import sys
 import webbrowser
 from collections.abc import Iterable
 from contextlib import suppress
@@ -117,19 +118,16 @@ def run_dashboard(
             ) from exc
         raise
 
-    # v5.19/B3-page-followup: every GET now requires the token, so the URL we
-    # PRINT must carry it — otherwise the documented quickstart (`halyard
-    # dashboard`, then paste the URL into a browser) returns 401. The
-    # printed URL is local-only (loopback bind, Host allowlist) and the
-    # token is a per-user 0600 secret, so embedding it in the line we
-    # print to the user's own terminal is no worse than the launch URL we
-    # already feed to the browser.
     from halyard.service import _load_or_create_token
 
     token = _load_or_create_token()
     base_url = f"http://{display_host}:{server.server_port}/"
     auth_url = f"{base_url}?token={token}"
-    print(f"Halyard · The Bridge: {auth_url}")
+    # Installed services capture stdout in logs. Only show a credential on a TTY.
+    if sys.stdout.isatty():
+        print(f"Halyard · The Bridge: {auth_url}")
+    else:
+        print(f"Halyard · The Bridge: run halyard service url --port {server.server_port}")
     print("Press Ctrl-C to stop.")
 
     if open_browser:

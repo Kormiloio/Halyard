@@ -280,3 +280,9 @@ glyph; columns whose order can't be made unambiguous (free-text
 Note, the proposed-fix command) are intentionally not sortable, and
 the card-based Budget panel is excluded rather than given a broken
 sorter — consistent with "a wrong sort is worse than no sort".
+
+## Credential handling (v5.53)
+
+Only interactive startup may print the authenticated launch URL. Redirected
+output must identify the port and explain how to obtain a URL explicitly.
+Concurrent dashboard, Hub and CLI startup must use a single private token.
