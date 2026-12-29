@@ -6,12 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.15] — 2026-12-29
+
 ### Changed
 
-- Reconcile delayed Hub starts and local fallback by request ID under the active timer lock.
-
 - Separate dashboard HTTP handling, reporting, panel rendering and packaged scripts while keeping the existing offline interface.
-
 - Use the selected range for Overview projects, outcomes and trends, and include remaining models as Other in both donuts.
 - Normalize active change scenarios and run strict OpenSpec validation on pull requests and main.
 - Validate release tags before installation and reserve PyPI identity permissions for a separate publishing job.
@@ -22,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recover the original timer when a Hub start response is delayed or lost.
+  Retrying the same start writes one clock-in, and independent starts still report a conflict.
+- Keep Windows file locks anchored to the same byte when buffered writes are flushed.
 - Dashboard port-conflict and 401 messages direct users to the authenticated
   service URL and explain how to stop a restarting login service.
 - A valid dashboard launch URL now overrides a stale browser cookie, so an

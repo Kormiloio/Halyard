@@ -178,7 +178,7 @@ If `halyard dashboard` reports that the service port is in use, use
 with restart enabled will return after its process is killed; use
 `halyard service uninstall` if you want to stop it permanently.
 In v0.2.14, a stale `halyard_token` browser cookie can override a fresh
-`?token=` URL and still produce 401. Until the fix is released, replace
+`?token=` URL and still produce 401. Upgrade to v0.2.15, replace
 `localhost` with `127.0.0.1` in the URL printed by `halyard service url`, or
 clear the site's cookie.
 
