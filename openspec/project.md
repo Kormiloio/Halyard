@@ -2287,7 +2287,7 @@ layers must read from this local source of truth; they do not replace it.
 ## Deferred or gated
 
 - **v3.0 outcome graph** — code-complete (see roadmap entry 54). The only
-  outstanding item is the §7 design-partner validation run + public
+  outstanding item is the §7 [two-week design-partner pilot](../docs/outcome-graph-pilot.md) + public
   write-up, which is a GTM gate, not engineering work. v2.24 was the
   incremental step; v3.0 is the full graph — do not conflate them.
 - Org admin dashboards, SSO/RBAC, and hosted enterprise reporting wait until
