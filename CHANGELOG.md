@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Separate dashboard HTTP handling, reporting, panel rendering and packaged scripts while keeping the existing offline interface.
+
 - Use the selected range for Overview projects, outcomes and trends, and include remaining models as Other in both donuts.
 - Normalize active change scenarios and run strict OpenSpec validation on pull requests and main.
 - Validate release tags before installation and reserve PyPI identity permissions for a separate publishing job.
