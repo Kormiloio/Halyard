@@ -32,3 +32,11 @@ both responses, local fallback may close only that timer. A new start always
 gets a unique generation, even within one second on the same project. Keep
 support for older active files and requests. Restart older Hubs to enable
 generation checks on delayed server requests.
+
+## Timer start recovery (v5.58)
+
+A successful start must survive a lost response or delayed delivery without
+duplicating human time. A second start command for the same project must
+still report a conflict. Recovery preserves the original start timestamp.
+Keep older clients and active records readable. Restart the Hub after upgrade
+to enable request matching on both sides.

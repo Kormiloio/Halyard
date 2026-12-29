@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Reconcile delayed Hub starts and local fallback by request ID under the active timer lock.
+
 - Separate dashboard HTTP handling, reporting, panel rendering and packaged scripts while keeping the existing offline interface.
 
 - Use the selected range for Overview projects, outcomes and trends, and include remaining models as Other in both donuts.

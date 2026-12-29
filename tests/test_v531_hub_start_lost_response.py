@@ -47,7 +47,7 @@ def committed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 def _lost_response(monkeypatch: pytest.MonkeyPatch) -> None:
     """hub_client.start_timer returns None, exactly as a dropped response does."""
-    monkeypatch.setattr(hub_client, "start_timer", lambda project_dir, project: None)
+    monkeypatch.setattr(hub_client, "start_timer", lambda project_dir, project, *, request_id: None)
 
 
 def test_lost_response_adopts_the_committed_timer(

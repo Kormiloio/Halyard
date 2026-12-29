@@ -2243,6 +2243,8 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.58 — Hub timer start recovery** — Reconcile delayed Hub starts and local fallback by request ID under the active timer lock. See `openspec/changes/v5.58-hub-timer-start-recovery/`.
+
 - **v5.57 — Dashboard architecture** — Separate dashboard HTTP handling, reporting, panel rendering and packaged scripts while keeping the existing offline interface. See `openspec/changes/v5.57-dashboard-architecture/`.
 
 - **v5.56 — Overview reporting consistency** — Use the selected range for Overview projects, outcomes and trends, and include remaining models as Other in both donuts. See `openspec/changes/v5.56-overview-reporting-consistency/`.

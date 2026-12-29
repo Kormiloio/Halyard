@@ -100,3 +100,19 @@ Transition to a central Hub process that acts as the exclusive manager for `ai-s
 - **Validation Evidence:** v4.3 is covered by `tests/test_v43_realtime_dashboard.py`
   plus related v4.0-v4.2 Hub and dashboard render suites. Focused related gate:
   58 tests passing.
+
+## Start reconciliation (v5.58)
+
+The initiating process generates a UUID for the start request before I/O.
+The Hub and local fallback share the active-file lock and compare the verified
+start ID, slug and timeclock path inside that lock. A request ID identifies a
+command, while a separately generated timer generation protects later stops.
+The optional start ID belongs only in the active record and authenticated
+request. Existing timeclock lines and public status output stay unchanged.
+
+The Hub serializes commands and remembers up to 256 successful starts keyed by
+directory, slug and ID. A duplicate returns the original payload without
+changing state or notifying subscribers again. The cache lasts for the life
+of the Hub process and does not provide durable replay after a stop.
+No client network call runs under the active-file lock. Older active records
+without a start ID still require confirmation from the Hub after a lost reply.

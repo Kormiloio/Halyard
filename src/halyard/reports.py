@@ -80,6 +80,7 @@ class ActiveTimer:
     remote: str | None = None
 
     timer_id: str | None = field(default=None, compare=False)
+    start_request_id: str | None = field(default=None, compare=False, repr=False)
 
     @property
     def elapsed_label(self) -> str:
@@ -318,6 +319,7 @@ def read_active_timer(
         timeclock=timeclock,
         started=started,
         timer_id=hashlib.sha256(verified.encode()).hexdigest(),
+        start_request_id=data.get("start_request_id"),
         elapsed_minutes=elapsed,
         branch=branch,
         remote=remote,
