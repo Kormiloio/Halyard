@@ -10,9 +10,9 @@ from halyard.reports import build_dashboard_state
 
 
 def _project(root):
-    (root / "halyard.toml").write_text("[business]\n")
-    (root / "time.timeclock").write_text("; test\n")
-    (root / AI_LOG_FILENAME).write_text(HEADER)
+    (root / "halyard.toml").write_text("[business]\n", encoding="utf-8")
+    (root / "time.timeclock").write_text("; test\n", encoding="utf-8")
+    (root / AI_LOG_FILENAME).write_text(HEADER, encoding="utf-8")
     return root
 
 
