@@ -2243,10 +2243,17 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.51 — Overview KPI clarity** — the "At a glance" strip shows fresh
+  input plus output as work tokens and names its selected 7d/30d/All range.
+  Full Usage Analytics totals still include cache volume. Done; 22 focused
+  dashboard/usage tests pass, with ruff and mypy clean. Spec in
+  `openspec/changes/v5.51-overview-kpi-clarity/`.
+
 - **v5.50 — Manual release recovery** — a manual publishing trigger can check
   out an existing version tag and execute the same release gates. YAML and
-  version validation passed locally. The approved v0.2.14 publication is waiting
-  on GitHub Actions scheduling, with runs reporting queued and no jobs assigned.
+  version validation passed locally. After the December 7 GitHub Actions queue
+  incident, a fresh manual run on December 10 passed every release gate and
+  published v0.2.14; PyPI lists both the wheel and source distribution.
   Spec in `openspec/changes/v5.50-manual-release-recovery/`.
 
 - **v5.49 — Timer-stop result recovery** — client stop operation IDs survive

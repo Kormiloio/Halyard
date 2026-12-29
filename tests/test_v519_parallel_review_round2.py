@@ -97,6 +97,10 @@ def test_dashboard_eaddrinuse_message_no_phantom_command(
     msg = str(info.value)
     # Recommend the real command, not a phantom one.
     assert "halyard dashboard" in msg
+    assert "halyard service url --port 7432" in msg
+    assert "halyard service uninstall" in msg
+    assert "http://localhost:7432/" not in msg
+    assert "lsof -ti" not in msg
     # And do not mention a "halyard bridge" command (the term "The Bridge"
     # is the product name; we removed it from this error to avoid confusion).
     assert "Halyard Bridge" not in msg

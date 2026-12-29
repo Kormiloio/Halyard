@@ -108,11 +108,12 @@ def run_dashboard(
         # treat it the same as POSIX's EADDRINUSE.
         if exc.errno in (errno.EADDRINUSE, errno.EACCES):
             raise DashboardError(
-                f"port {resolved} is already in use — another `halyard dashboard` "
-                f"is likely running. Open the existing one at "
-                f"http://{display_host}:{resolved}/, stop it with "
-                f"'lsof -ti :{resolved} | xargs kill', or start this one on "
-                f"another port with '--port <N>'."
+                f"port {resolved} is already in use. If a Halyard dashboard owns it, "
+                f"run 'halyard service url --port {resolved}' and open the "
+                f"authenticated link. To stop a Halyard login service, run "
+                f"'halyard service uninstall' (killing its process makes it "
+                f"restart). Otherwise stop the listener, or run "
+                f"'halyard dashboard --port <N>'."
             ) from exc
         raise
 
@@ -404,24 +405,25 @@ def _handler_for(
             cookie, or the launch-URL ``?token=`` param. Constant-time compare."""
             from urllib.parse import parse_qs, urlparse
 
-            submitted = self._extract_token()
-            if not submitted:
-                vals = parse_qs(urlparse(self.path).query).get("token")
-                if vals:
-                    submitted = vals[0]
+            # A browser can retain a cookie from an earlier dashboard token.
+            # An explicit launch URL must replace that stale cookie, otherwise
+            # `halyard service url` still returns 401 until cookies are cleared.
+            vals = parse_qs(urlparse(self.path).query).get("token")
+            submitted = vals[0] if vals else self._extract_token()
             return bool(submitted) and hmac.compare_digest(submitted, _token)
 
         def _send_unauthorized(self, *, include_body: bool = True) -> None:
             """v5.19/B3-page: terse 401 with a hint to use the launch URL.
             Plain text so curl users get an actionable error; no token leak."""
+            port = getattr(self.server, "server_port", DASHBOARD_PORT)
             body = (
-                b"401 Unauthorized\n\n"
-                b"The Halyard dashboard requires the local token. Start it "
-                b"with `halyard dashboard --open` (which launches a browser "
-                b"at the authorised URL), or copy the URL printed when you "
-                b"ran `halyard dashboard` (it includes a ?token=... query "
-                b"param) instead of navigating to this address directly.\n"
-            )
+                "401 Unauthorized\n\n"
+                "The Halyard dashboard requires the local token. For an existing "
+                f"dashboard, run `halyard service url --port {port}` "
+                "and open the full authenticated URL. For a new dashboard, use "
+                "`halyard dashboard --open`. A plain localhost URL cannot "
+                "authenticate you.\n"
+            ).encode()
             self.send_response(HTTPStatus.UNAUTHORIZED)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -2650,11 +2652,12 @@ def _overview_panels(state: DashboardState, usage: UsageAnalytics) -> str:
     daily_tokens = [float(d.tokens) for d in usage.daily[-30:]]
 
     peak = "—" if s.peak_hour is None else _hour_label(s.peak_hour)
+    work_tokens = s.total_input_tokens + s.total_output_tokens
     kpi_body = (
         "<div class='kpi-strip'>"
         f"<span><b>{_ov_usd(s.total_cost_usd)}</b> cost</span>"
         f"<span><b>{s.sessions:,}</b> sessions</span>"
-        f"<span><b>{_e(compact_number(s.total_tokens))}</b> tokens</span>"
+        f"<span><b>{_e(compact_number(work_tokens))}</b> work tokens</span>"
         f"<span><b>{s.active_days}</b> active days</span>"
         f"<span><b>{_e(peak)}</b> peak hr</span>"
         "</div>"
@@ -2680,7 +2683,12 @@ def _overview_panels(state: DashboardState, usage: UsageAnalytics) -> str:
 
     return (
         _panel_article(
-            "ov-kpis", "Overview", "At a glance", kpi_body, span="span-12", cls="panel-compact"
+            "ov-kpis",
+            "Overview",
+            f"At a glance · {_e(usage.range.label)}",
+            kpi_body,
+            span="span-12",
+            cls="panel-compact",
         )
         + _panel_article("ov-cost", "Overview", "Where the money went", cost_body, span="span-6")
         + _panel_article("ov-models", "Overview", "Model mix · tokens", mix_body, span="span-6")

@@ -173,6 +173,14 @@ halyard service url
 Open the full URL printed by install or url, including its `?token=...` query.
 An address without that query returns 401 until your browser has authenticated.
 Treat that link as a local access credential.
+If `halyard dashboard` reports that the service port is in use, use
+`halyard service url` to open the already-running dashboard. A login service
+with restart enabled will return after its process is killed; use
+`halyard service uninstall` if you want to stop it permanently.
+In v0.2.14, a stale `halyard_token` browser cookie can override a fresh
+`?token=` URL and still produce 401. Until the fix is released, replace
+`localhost` with `127.0.0.1` in the URL printed by `halyard service url`, or
+clear the site's cookie.
 
 To scope the service to one project, supply `--project-dir` with the directory
 containing its `halyard.toml`. Existing service definitions retain their scope.

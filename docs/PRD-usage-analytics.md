@@ -141,6 +141,9 @@ clearly.
 - Interaction/message count when available, otherwise marked unavailable.
 - Total tokens, split into input, output, cache read, and cache write where
   available.
+- The dashboard Overview's "At a glance" headline calls fresh input plus
+  output **work tokens** and names the selected 7d/30d/All range. The full
+  Usage Analytics token total still includes cache read and write.
 - Total direct cost and, when configured, allocated plan cost.
 - **Tool and surface breakdown** — tool mix by sessions/tokens/cost, including
   advisory client-surface sub-buckets (cli/desktop/ide) for Claude Code. Since

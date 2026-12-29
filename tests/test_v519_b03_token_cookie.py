@@ -69,6 +69,8 @@ def test_unauthenticated_get_returns_401(tmp_path: Path) -> None:
     # The 401 body is a fixed terse hint; no dashboard markup.
     assert b"<html" not in body.lower()
     assert b"unauthorized" in body.lower()
+    assert b"halyard service url --port " in body
+    assert _VALID_TOKEN.encode() not in body
 
 
 def test_unauthenticated_head_returns_401(tmp_path: Path) -> None:
@@ -86,6 +88,18 @@ def test_get_with_launch_url_token_renders_and_sets_cookie(tmp_path: Path) -> No
     assert status == 200
     assert set_cookie is not None
     assert _VALID_TOKEN in set_cookie
+    assert b"<html" in body.lower()
+
+
+def test_launch_url_replaces_stale_cookie(tmp_path: Path) -> None:
+    _init_project(tmp_path)
+    status, set_cookie, body = _one_get(
+        tmp_path,
+        f"/?token={_VALID_TOKEN}",
+        extra_headers={"Cookie": "halyard_token=" + ("b" * 64)},
+    )
+    assert status == 200
+    assert set_cookie is not None and _VALID_TOKEN in set_cookie
     assert b"<html" in body.lower()
 
 

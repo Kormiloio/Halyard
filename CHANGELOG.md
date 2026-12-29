@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The dashboard's "At a glance" strip labels its selected time range and
+  shows fresh input plus output as work tokens, excluding cache volume.
+
+### Fixed
+
+- Dashboard port-conflict and 401 messages direct users to the authenticated
+  service URL and explain how to stop a restarting login service.
+- A valid dashboard launch URL now overrides a stale browser cookie, so an
+  existing service opens without clearing site data after token changes.
+
 ## [0.2.14] — 2026-12-07
 
 ### Added
