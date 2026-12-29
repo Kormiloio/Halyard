@@ -2243,6 +2243,8 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.55 — Strict OpenSpec validation** — Normalize active change scenarios and run strict OpenSpec validation on pull requests and main. See `openspec/changes/v5.55-strict-openspec-validation/`.
+
 - **v5.54 — Release privilege isolation** — Validate release tags before installation and reserve PyPI identity permissions for a separate publishing job. See `openspec/changes/v5.54-release-privilege-isolation/`.
 
 - **v5.53 — Dashboard credential handling** — Keep dashboard tokens out of redirected startup output and publish credentials atomically under a shared lock. See `openspec/changes/v5.53-dashboard-credential-handling/`.

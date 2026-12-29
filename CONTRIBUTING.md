@@ -82,3 +82,19 @@ uv run mypy src/halyard
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+## Validating OpenSpec changes
+
+Write each active change under `openspec/changes/<change>/`. Keep its proposal,
+design and checklist alongside `specs/<capability>/spec.md`. Use a delta
+heading such as `## ADDED Requirements`, a `### Requirement: ...` with SHALL
+or MUST, and named `#### Scenario: ...` blocks with WHEN and THEN conditions.
+Run the same check as CI from the repository root with Node 22 or newer.
+
+```sh
+npx --yes @fission-ai/openspec@1.13.1 validate --all --strict --no-interactive
+```
+
+The CLI validates structure. Reviewers still check the design, approval
+status, scenario coverage and test results. Archived changes retain their
+historical format.
