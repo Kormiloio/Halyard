@@ -326,3 +326,11 @@ when configured.
 - **`halyard report --branch`.** The data exists (all sessions carry
   `branch:<name>` tags). The command does not. Punted to a v2.x follow-up since
   it is additive reporting, not a data integrity fix.
+
+## Publishing boundary (v5.54)
+
+A push or manual dispatch must identify a numeric version tag matching the
+package. Verify that agreement before installing the project. Build, test
+and audit without publishing credentials. Only a dependent job on a fresh
+runner may enter the pypi environment and request an identity token. It
+downloads the validated distributions from that run and uploads them.

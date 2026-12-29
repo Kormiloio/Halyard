@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Validate release tags before installation and reserve PyPI identity permissions for a separate publishing job.
+
 - Keep dashboard tokens out of redirected startup output and publish credentials atomically under a shared lock.
 
 - Bind Hub retries and local fallback to the original timer and serialize cross-project changes to the active file.

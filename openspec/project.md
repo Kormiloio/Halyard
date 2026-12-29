@@ -2243,6 +2243,8 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.54 — Release privilege isolation** — Validate release tags before installation and reserve PyPI identity permissions for a separate publishing job. See `openspec/changes/v5.54-release-privilege-isolation/`.
+
 - **v5.53 — Dashboard credential handling** — Keep dashboard tokens out of redirected startup output and publish credentials atomically under a shared lock. See `openspec/changes/v5.53-dashboard-credential-handling/`.
 
 - **v5.52 — Timer identity** — Bind Hub retries and local fallback to the original timer and serialize cross-project changes to the active file. See `openspec/changes/v5.52-timer-identity/`.
