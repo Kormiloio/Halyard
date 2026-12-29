@@ -191,3 +191,37 @@ def test_unix_to_tcp_retry_replays_original_stop(timer, monkeypatch, tmp_path):
     assert payloads[0] == payloads[1]
     assert not active.exists()
     backfill.assert_called_once()
+
+
+def test_lost_both_responses_preserves_same_second_restart(timer, monkeypatch):
+    project, active, hub, backfill = timer
+    requests = []
+
+    def request(method, path, *, payload, token):
+        requests.append(payload)
+        if len(requests) == 1:
+            _request_handler(hub, payload, lose_response=True)
+            orchestration.start_timer(project, "acme:auth", direct=True)
+            hub.state.project = "acme:auth"
+        return None
+
+    monkeypatch.setattr(hub_client, "_request", request)
+    with freeze_time("2026-12-07 10:00:00"):
+        assert not orchestration.stop_timer(project).was_running
+    assert active.exists()
+    assert len(requests) == 2
+    hub._stop_results.clear()
+    assert not _request_handler(hub, requests[1])[1]["was_running"]
+    assert hub.state.project == "acme:auth"
+    assert active.exists()
+    assert (project / "time.timeclock").read_text().count("\no ") == 1
+    backfill.assert_called_once()
+
+
+def test_legacy_active_file_can_still_stop_offline(timer, monkeypatch):
+    project, active, _, backfill = timer
+    active.write_text("\n".join(active.read_text().splitlines()[:3]) + "\n")
+    monkeypatch.setattr(hub_client, "_request", Mock(return_value=None))
+    assert orchestration.stop_timer(project).was_running
+    assert not active.exists()
+    backfill.assert_called_once()

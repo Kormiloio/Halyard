@@ -24,3 +24,11 @@ Halyard's current architecture requires every tool (VS Code, CLI) to be a direct
 - **Local-Only:** The Hub MUST only bind to localhost.
 - **Plain-Text First:** All ingested sessions MUST land in the standard `ai-sessions.log`.
 - **Privacy First:** The Hub MUST NOT capture prompts or source code; it only accepts metadata spans.
+
+## Timer recovery (v5.52)
+
+A stop targets the active timer observed before the request. If the Hub loses
+both responses, local fallback may close only that timer. A new start always
+gets a unique generation, even within one second on the same project. Keep
+support for older active files and requests. Restart older Hubs to enable
+generation checks on delayed server requests.

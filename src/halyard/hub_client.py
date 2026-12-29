@@ -183,8 +183,10 @@ def start_timer(project_dir: Path, project: str) -> dict[str, Any] | None:
     return _hub_error(status, data)
 
 
-def stop_timer(project_dir: Path) -> dict[str, Any] | None:
+def stop_timer(project_dir: Path, *, timer_id: str | None = None) -> dict[str, Any] | None:
     payload = {"action": "stop", "project_dir": str(project_dir), "request_id": uuid4().hex}
+    if timer_id is not None:
+        payload["timer_id"] = timer_id
     response = _request("POST", "/v1/state/timer", payload=payload, token=True)
     if response is None or response[0] >= 500:
         # Reuse the operation ID across the transport fallback and this retry.

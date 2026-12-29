@@ -9,6 +9,7 @@ import tomllib
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
 import typer
 from rich.console import Console
@@ -75,7 +76,7 @@ def write_active_timer(timeclock: Path, slug: str, started: str) -> None:
     """
     from halyard.state_integrity import current_mode, write_trusted_state
 
-    content = f"timeclock={timeclock}\nslug={slug}\nstarted={started}\n"
+    content = f"timeclock={timeclock}\nslug={slug}\nstarted={started}\ngeneration={uuid4().hex}\n"
     # The active-timer file is global, but its integrity is governed by
     # the project that owns the timeclock. Resolve that mode explicitly
     # (current_mode() with no project_dir is always "off"), so a project
@@ -107,7 +108,8 @@ def start_timer(project_dir: Path, slug: str, *, direct: bool = False) -> Active
         adopted = _adopt_timer_committed_by_hub(slug)
         if adopted is not None:
             return adopted
-    return _start_timer_local(project_dir, slug)
+    with locked_file(_active_lock(), "a"):
+        return _start_timer_local(project_dir, slug)
 
 
 def _adopt_timer_committed_by_hub(slug: str) -> ActiveTimer | None:
@@ -161,51 +163,41 @@ def _start_timer_local(project_dir: Path, slug: str) -> ActiveTimer:
     return ActiveTimer(slug=slug, timeclock=timeclock, started=ts, elapsed_minutes=0)
 
 
-def stop_timer(project_dir: Path, *, direct: bool = False) -> StopResult:
-    """Stop the active timer and invoke backfill_window.
+def _active_lock() -> Path:
+    # Global across projects. Always acquire before the individual timeclock.
+    return _reports_mod._HALYARD_ACTIVE.with_name("active.lock")
 
-    Writes the clock-out entry to the timeclock under flock.
-    Removes ~/.halyard/active (missing_ok=True).
-    Invokes backfill_window on the window just closed.
-    Returns StopResult(was_running=False) if no timer was active.
-    """
+
+def stop_timer(
+    project_dir: Path, *, direct: bool = False, timer_id: str | None = None
+) -> StopResult:
+    """Stop only the generation observed before any network attempts."""
     if not direct:
-        hub_result = _try_stop_timer_via_hub(project_dir)
+        with locked_file(_active_lock(), "a"):
+            target = _reports_mod.read_active_timer(prefer_hub=False)
+        if target is None or target.timer_id is None:
+            return StopResult(was_running=False)
+        timer_id = target.timer_id
+        hub_result = _try_stop_timer_via_hub(project_dir, timer_id)
         if hub_result is not None:
             return hub_result
-    return _stop_timer_local(project_dir)
 
+    with locked_file(_active_lock(), "a"):
+        active = _reports_mod.read_active_timer(prefer_hub=False)
+        if active is None or (timer_id is not None and active.timer_id != timer_id):
+            return StopResult(was_running=False)
 
-def _stop_timer_local(project_dir: Path) -> StopResult:
-    active = _reports_mod.read_active_timer(prefer_hub=False)
-    if active is None:
-        return StopResult(was_running=False)
-
-    timeclock = active.timeclock
-    if timeclock is None or not timeclock.exists():
-        # Active file is stale — clean it up
-        atomic_unlink(_reports_mod._HALYARD_ACTIVE)
-        return StopResult(was_running=False)
-
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    slug = active.slug
-
-    # Clock-out under exclusive lock.
-    # After acquiring the lock, re-check that the active file still exists —
-    # a concurrent stop_timer may have already written the clock-out and
-    # removed it.  If so, return early to avoid a duplicate ``o`` line.
-    # v2.17 task 5.6: unlink(missing_ok=True) is done inside the lock so the
-    # check-then-unlink is atomic with respect to other lock holders.
-    wrote_clockout = False
-    with locked_file(timeclock, "a") as f:
-        if _reports_mod._HALYARD_ACTIVE.exists():
-            f.write(f"o {ts}\n")
-            # v2.17 task 5.6: unlink active-timer file inside the lock
+        timeclock = active.timeclock
+        if timeclock is None or not timeclock.exists():
             atomic_unlink(_reports_mod._HALYARD_ACTIVE)
-            wrote_clockout = True
+            return StopResult(was_running=False)
 
-    if not wrote_clockout:
-        return StopResult(was_running=False)
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        slug = active.slug
+        with locked_file(timeclock, "a") as f:
+            f.write(f"o {ts}\n")
+            f.flush()
+            atomic_unlink(_reports_mod._HALYARD_ACTIVE)
 
     elapsed: float | None = None
     count = 0
@@ -246,10 +238,10 @@ def _try_start_timer_via_hub(project_dir: Path, slug: str) -> ActiveTimer | None
     return ActiveTimer(slug=slug, timeclock=timeclock, started=started, elapsed_minutes=0)
 
 
-def _try_stop_timer_via_hub(project_dir: Path) -> StopResult | None:
+def _try_stop_timer_via_hub(project_dir: Path, timer_id: str) -> StopResult | None:
     from halyard.hub_client import stop_timer as hub_stop_timer
 
-    result = hub_stop_timer(project_dir)
+    result = hub_stop_timer(project_dir, timer_id=timer_id)
     if result is None:
         return None
     if "_hub_error" in result:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections.abc import Callable
@@ -77,6 +78,8 @@ class ActiveTimer:
     elapsed_minutes: int = 0
     branch: str | None = None
     remote: str | None = None
+
+    timer_id: str | None = field(default=None, compare=False)
 
     @property
     def elapsed_label(self) -> str:
@@ -314,6 +317,7 @@ def read_active_timer(
         slug=slug,
         timeclock=timeclock,
         started=started,
+        timer_id=hashlib.sha256(verified.encode()).hexdigest(),
         elapsed_minutes=elapsed,
         branch=branch,
         remote=remote,

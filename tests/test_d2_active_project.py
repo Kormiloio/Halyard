@@ -178,15 +178,7 @@ def test_dashboard_start_active_file_readable_by_read_active_project(
 def test_dashboard_stop_removes_active_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """After /api/stop, ~/.halyard/active must be unlinked.
-
-    The /api/stop handler only unlinks when read_active_timer() returns a timer
-    with an existing timeclock.  We monkeypatch read_active_timer to return a
-    controlled ActiveTimer so the unlink branch fires regardless of the real
-    ~/.halyard/active state.
-    """
-    from halyard.reports import ActiveTimer
-
+    """Stop through the real reader so a legacy active file gets an identity."""
     _init_project(tmp_path)
     timeclock = tmp_path / "time.timeclock"
 
@@ -197,10 +189,6 @@ def test_dashboard_stop_removes_active_file(
         f"timeclock={timeclock}\nslug=acme:auth\nstarted=2026-05-06 10:00:00\n", encoding="utf-8"
     )
     monkeypatch.setattr("halyard.reports._HALYARD_ACTIVE", active)
-
-    # Return a real ActiveTimer so the stop handler's guard passes
-    fake_timer = ActiveTimer(slug="acme:auth", timeclock=timeclock, started="2026-05-06 10:00:00")
-    monkeypatch.setattr("halyard.reports.read_active_timer", lambda **_kwargs: fake_timer)
 
     assert active.exists()
     _post(tmp_path, "/api/stop", b"")

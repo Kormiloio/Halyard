@@ -356,7 +356,9 @@ class HubServer:
         self.state = ActiveState()
         self._load_state()
 
-    def _stop_timer_once(self, project_dir: Path, request_id: str | None) -> dict[str, Any]:
+    def _stop_timer_once(
+        self, project_dir: Path, request_id: str | None, timer_id: str | None = None
+    ) -> dict[str, Any]:
         """Replay a recent committed stop when a caller lost its response."""
         from halyard.orchestration import stop_timer
 
@@ -364,7 +366,14 @@ class HubServer:
         with self._timer_lock:
             if key is not None and key in self._stop_results:
                 return self._stop_results[key]
-            result = stop_timer(project_dir, direct=True)
+            result = stop_timer(project_dir, direct=True, timer_id=timer_id)
+            if not result.was_running and timer_id is not None:
+                return {
+                    "was_running": False,
+                    "project": None,
+                    "elapsed_seconds": None,
+                    "backfill_count": 0,
+                }
             with self._lock:
                 self.state.project = None
                 self.state.started_at = None
@@ -956,7 +965,15 @@ class HubServer:
                         ):
                             self._respond_error(HTTPStatus.BAD_REQUEST, "invalid request_id")
                             return
-                        result = hub._stop_timer_once(target_dir, request_id)
+                        timer_id = data.get("timer_id")
+                        if "timer_id" in data and (
+                            not isinstance(timer_id, str)
+                            or len(timer_id) != 64
+                            or any(c not in "0123456789abcdef" for c in timer_id)
+                        ):
+                            self._respond_error(HTTPStatus.BAD_REQUEST, "invalid timer_id")
+                            return
+                        result = hub._stop_timer_once(target_dir, request_id, timer_id)
                         self._respond_json(HTTPStatus.OK, result)
                         return
                     else:

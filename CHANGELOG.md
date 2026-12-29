@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Bind Hub retries and local fallback to the original timer and serialize cross-project changes to the active file.
+
 - The dashboard's "At a glance" strip labels its selected time range and
   shows fresh input plus output as work tokens, excluding cache volume.
 

@@ -2243,6 +2243,8 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.52 — Timer identity** — Bind Hub retries and local fallback to the original timer and serialize cross-project changes to the active file. See `openspec/changes/v5.52-timer-identity/`.
+
 - **v5.51 — Overview KPI clarity** — the "At a glance" strip shows fresh
   input plus output as work tokens and names its selected 7d/30d/All range.
   Full Usage Analytics totals still include cache volume. Done; 22 focused
