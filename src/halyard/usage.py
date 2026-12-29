@@ -239,6 +239,40 @@ def _filter_sessions(sessions: list[AiSession], usage_range: UsageRange) -> list
     ]
 
 
+@dataclass(frozen=True)
+class OverviewBreakdown:
+    projects: list[tuple[str, float]]
+    shipped: int
+    open_prs: int
+    closed: int
+    without_pr: int
+
+
+def overview_breakdown(sessions: list[AiSession], window: UsageRange) -> OverviewBreakdown:
+    """Use the analytics date filter without adding project data to the CLI payload."""
+    projects: dict[str, list[AiSession]] = defaultdict(list)
+    latest: dict[str, AiSession] = {}
+    without_pr = 0
+    for session in _filter_sessions(sessions, window):
+        if session.project:
+            projects[session.project].append(session)
+        ref = session.pr_ref
+        if not ref:
+            without_pr += 1
+        elif ref not in latest or session.end >= latest[ref].end:
+            latest[ref] = session
+
+    costs = [(name, sum_spend(rows)) for name, rows in projects.items()]
+    states = Counter((row.pr_state or "").lower() for row in latest.values())
+    return OverviewBreakdown(
+        projects=sorted((item for item in costs if item[1] > 0), key=lambda item: -item[1])[:6],
+        shipped=states["merged"],
+        open_prs=states["open"],
+        closed=states["closed"],
+        without_pr=without_pr,
+    )
+
+
 def _known_input(session: AiSession) -> int:
     return session.input_tokens if session.tokens_available else 0
 

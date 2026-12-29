@@ -2243,6 +2243,8 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.56 — Overview reporting consistency** — Use the selected range for Overview projects, outcomes and trends, and include remaining models as Other in both donuts. See `openspec/changes/v5.56-overview-reporting-consistency/`.
+
 - **v5.55 — Strict OpenSpec validation** — Normalize active change scenarios and run strict OpenSpec validation on pull requests and main. See `openspec/changes/v5.55-strict-openspec-validation/`.
 
 - **v5.54 — Release privilege isolation** — Validate release tags before installation and reserve PyPI identity permissions for a separate publishing job. See `openspec/changes/v5.54-release-privilege-isolation/`.

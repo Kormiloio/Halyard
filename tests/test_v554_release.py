@@ -9,7 +9,11 @@ from pathlib import Path
 
 import pytest
 
-WORKFLOW = (Path(__file__).parents[1] / ".github/workflows/publish.yml").read_text()
+ROOT = Path(__file__).parents[1]
+WORKFLOW_FILE = ROOT / ".github/workflows/publish.yml"
+if not WORKFLOW_FILE.exists() and (ROOT / "PKG-INFO").exists():
+    pytest.skip("Source distributions omit GitHub workflows", allow_module_level=True)
+WORKFLOW = WORKFLOW_FILE.read_text(encoding="utf-8")
 
 
 def test_only_upload_job_has_publishing_authority():

@@ -294,3 +294,15 @@ MVP should include:
 - No prompt, transcript, code, or secret data is exposed.
 - The implementation reuses existing log parsing and report services.
 
+
+## Overview reporting windows (v5.56)
+
+All Overview summaries use the selected local session-start dates. Rank
+attributed projects by positive API spend. Count each PR once within that
+window, using its last recorded state, and count sessions without a PR
+individually. The trend covers every day in the selected range. The separate
+inventory views remain all-time.
+
+Cost and cache-inclusive token donuts rank models independently. Each
+shows up to six positive contributors plus an Other segment for the sum of
+any remaining values. The headline continues to exclude cached tokens.

@@ -83,6 +83,11 @@ def _load_or_create_token() -> str:
 
     path = _token_path()
     _ensure_halyard_dir()
+    # Dashboard refreshes can reuse a complete token on read-only storage.
+    # Only initialization and repair require serialization and a second read.
+    existing = _read_token_if_ours(path)
+    if existing is not None:
+        return existing
     with locked_file(path.with_suffix(".token.lock"), "a"):
         existing = _read_token_if_ours(path)
         if existing is not None:

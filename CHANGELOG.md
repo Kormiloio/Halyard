@@ -8,14 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Use the selected range for Overview projects, outcomes and trends, and include remaining models as Other in both donuts.
 - Normalize active change scenarios and run strict OpenSpec validation on pull requests and main.
-
 - Validate release tags before installation and reserve PyPI identity permissions for a separate publishing job.
-
 - Keep dashboard tokens out of redirected startup output and publish credentials atomically under a shared lock.
-
 - Bind Hub retries and local fallback to the original timer and serialize cross-project changes to the active file.
-
 - The dashboard's "At a glance" strip labels its selected time range and
   shows fresh input plus output as work tokens, excluding cache volume.
 

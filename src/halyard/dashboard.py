@@ -45,6 +45,7 @@ from halyard.usage import (
     UsageAnalytics,
     build_usage_analytics,
     compact_number,
+    overview_breakdown,
 )
 
 DASHBOARD_PORT = 7432
@@ -2611,43 +2612,22 @@ def _ov_usd(v: float) -> str:
     return f"${v:,.0f}" if v >= 100 else f"${v:.2f}"
 
 
+def _donut_segments(values: Iterable[tuple[str, float]]) -> list[tuple[str, float, str]]:
+    """Keep the full denominator while limiting the legend to six named models."""
+    ranked = sorted(((name, v) for name, v in values if v > 0), key=lambda pair: -pair[1])
+    segments = ranked[:6]
+    if len(ranked) > 6:
+        segments.append(("Other", math.fsum(value for _, value in ranked[6:])))
+    return [(name, value, _CHART_PALETTE[i]) for i, (name, value) in enumerate(segments)]
+
+
 def _overview_panels(state: DashboardState, usage: UsageAnalytics) -> str:
-    """v5.7: the Overview tab — hero charts built from existing data."""
+    """Render Overview charts for the selected usage window."""
     s = usage.summary
-    pal = _CHART_PALETTE
-
-    cost_segs = [
-        (b.model, b.cost_usd, pal[i % len(pal)])
-        for i, b in enumerate(sorted(usage.by_model, key=lambda b: -b.cost_usd)[:6])
-    ]
-    tok_segs = [
-        (b.model, float(b.tokens), pal[i % len(pal)])
-        for i, b in enumerate(sorted(usage.by_model, key=lambda b: -b.tokens)[:6])
-    ]
-
-    by_proj: dict[str, float] = {}
-    # v5.9: count outcomes per unique PR (not per session) so one merged PR with
-    # many sessions counts once; sessions with no PR are counted individually.
-    pr_state_by_ref: dict[str, str] = {}
-    sessions_without_pr = 0
-    for sess in state.all_sessions:
-        if sess.project:
-            # slugs are already canonical (parse_sessions applies the v5.8 alias map)
-            by_proj[sess.project] = by_proj.get(sess.project, 0.0) + sess.cost_usd
-        if sess.pr_ref:
-            pr_state_by_ref[sess.pr_ref] = (sess.pr_state or "").lower()
-        else:
-            sessions_without_pr += 1
-    outcomes = {"shipped": 0, "open": 0, "closed": 0, "none": sessions_without_pr}
-    for st in pr_state_by_ref.values():
-        if st == "merged":
-            outcomes["shipped"] += 1
-        elif st == "open":
-            outcomes["open"] += 1
-        elif st == "closed":
-            outcomes["closed"] += 1
-    top_projects = sorted(by_proj.items(), key=lambda kv: -kv[1])[:6]
-    daily_tokens = [float(d.tokens) for d in usage.daily[-30:]]
+    cost_segs = _donut_segments((b.model, b.cost_usd) for b in usage.by_model)
+    tok_segs = _donut_segments((b.model, b.tokens) for b in usage.by_model)
+    breakdown = overview_breakdown(state.all_sessions, usage.range)
+    daily_tokens = [float(d.tokens) for d in usage.daily]
 
     peak = "—" if s.peak_hour is None else _hour_label(s.peak_hour)
     work_tokens = s.total_input_tokens + s.total_output_tokens
@@ -2673,10 +2653,10 @@ def _overview_panels(state: DashboardState, usage: UsageAnalytics) -> str:
         + "</div>"
     )
     outcome_parts = [
-        ("shipped", outcomes["shipped"], "#68d391"),
-        ("open", outcomes["open"], "#63b3ed"),
-        ("closed", outcomes["closed"], "#fc8181"),
-        ("no PR", outcomes["none"], "#4a5568"),
+        ("shipped", breakdown.shipped, "#68d391"),
+        ("open", breakdown.open_prs, "#63b3ed"),
+        ("closed", breakdown.closed, "#fc8181"),
+        ("no PR", breakdown.without_pr, "#4a5568"),
     ]
 
     return (
@@ -2701,10 +2681,15 @@ def _overview_panels(state: DashboardState, usage: UsageAnalytics) -> str:
         + _panel_article(
             "ov-projects",
             "Overview",
-            "Top projects by cost",
-            _chart_hbars(top_projects, _ov_usd),
+            f"Top projects by API cost · {_e(usage.range.label)}",
+            _chart_hbars(breakdown.projects, _ov_usd),
         )
-        + _panel_article("ov-outcomes", "Overview", "Outcomes", _svg_stacked_bar(outcome_parts))
+        + _panel_article(
+            "ov-outcomes",
+            "Overview",
+            f"Outcomes · {_e(usage.range.label)}",
+            _svg_stacked_bar(outcome_parts),
+        )
     )
 
 
