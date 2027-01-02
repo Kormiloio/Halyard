@@ -45,7 +45,7 @@ Thanks,
 
 **Debrief · day 14.** Repeat the midpoint refresh and record the snapshot date so an open PR can be interpreted later. Share only the agreed counts and redacted examples. For any public write-up, agree on attribution and obtain approval of the final wording. A partner who wants to stop outcome collection can set `enabled = false` under `[outcomes]`. Existing local records remain, and AI session capture is configured separately.
 
-## Evidence and questions for v5.59
+## Evidence and questions for v5.60
 
 Use one row per reviewed session. Keep the lookup from local session or PR identifiers to anonymous row numbers on the partner’s machine.
 
@@ -62,6 +62,6 @@ Use one row per reviewed session. Keep the lookup from local session or PR ident
 | **Which surface earns its place?** | Ask the partner to reconstruct one week using the CLI report or Leverage panel. What could they answer faster? What did they still need to look up? Would they open either again unprompted? |
 | **What did participation cost?** | Record setup time, manual refreshes, permissions friction, confusing labels, and any fields the partner preferred to keep private. Ask which one change would make continued use worthwhile. |
 
-**Scope decision.** At the debrief, choose one recurring or consequential problem, cite the reviewed rows that demonstrate it, and write a user-visible acceptance criterion. For example, if the same link repeatedly stays “open” after merge, define when a refresh must show the new state. If links are accurate but the report obscures useful PR-free work, scope the reporting change instead. If the sample is too thin or the team finds no consequential problem, record that and leave v5.59 open. The pilot should produce an evidence-backed decision even if it produces no feature.
+**Scope decision.** At the debrief, choose one recurring or consequential problem, cite the reviewed rows that demonstrate it, and write a user-visible acceptance criterion. For example, if the same link repeatedly stays “open” after merge, define when a refresh must show the new state. If links are accurate but the report obscures useful PR-free work, scope the reporting change instead. If the sample is too thin or the team finds no consequential problem, record that and leave v5.60 open. The pilot should produce an evidence-backed decision even if it produces no feature.
 
 [Original outcome-graph success criteria](../openspec/changes/archive/2026-05-23-v3.0-outcome-graph/proposal.md) · [Design-partner checklist](../openspec/changes/archive/2026-05-23-v3.0-outcome-graph/tasks.md)
