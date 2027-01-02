@@ -2243,6 +2243,8 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.61 — Dependabot lockfile updates** — Switch Python updates to Dependabot's `uv` ecosystem and bump uv to 0.13.12 with a regenerated lock. 2,070 tests passing. v5.60 is reserved for the outcome-graph pilot follow-up. See `openspec/changes/v5.61-uv-lock-updates/`.
+
 - **v5.59 — Year rollover test fix** — Make the previous-month report fixture and the sync-status assertion independent of the calendar year. 2,070 tests passing. See `openspec/changes/v5.59-year-rollover-test-fix/`.
 
 - **v5.58 — Hub timer start recovery** — Reconcile delayed Hub starts and local fallback by request ID under the active timer lock. See `openspec/changes/v5.58-hub-timer-start-recovery/`.
