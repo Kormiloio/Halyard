@@ -2243,6 +2243,8 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.59 — Year rollover test fix** — Make the previous-month report fixture and the sync-status assertion independent of the calendar year. 2,070 tests passing. See `openspec/changes/v5.59-year-rollover-test-fix/`.
+
 - **v5.58 — Hub timer start recovery** — Reconcile delayed Hub starts and local fallback by request ID under the active timer lock. See `openspec/changes/v5.58-hub-timer-start-recovery/`.
 
 - **v5.57 — Dashboard architecture** — Separate dashboard HTTP handling, reporting, panel rendering and packaged scripts while keeping the existing offline interface. See `openspec/changes/v5.57-dashboard-architecture/`.

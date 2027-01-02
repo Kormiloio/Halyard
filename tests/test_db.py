@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -248,7 +249,7 @@ def test_db_sync_cli_status_after_sync(tmp_path: Path, monkeypatch: pytest.Monke
     result = runner.invoke(app, ["db", "sync", "--status"], catch_exceptions=False)
 
     assert result.exit_code == 0
-    assert "2026" in result.output  # synced_at timestamp shown
+    assert re.search(r"Last sync: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}", result.output)
 
 
 # ---------------------------------------------------------------------------
