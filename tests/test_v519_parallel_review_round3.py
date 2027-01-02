@@ -444,12 +444,17 @@ def test_log_agent_branch_filter_matches_first_class_branch() -> None:
 
 def test_dashboard_401_hint_no_phantom_bridge_command() -> None:
     """The 401 body must reference the real CLI, not the phantom command."""
-    from halyard import dashboard
+    from io import BytesIO
+    from unittest.mock import Mock
 
-    source = Path(dashboard.__file__).read_text(encoding="utf-8")
-    assert "`halyard bridge`" not in source
-    # Mentions the actual subcommand.
-    assert "`halyard dashboard" in source
+    from halyard.dashboard import _handler_for
+
+    handler = _handler_for(None, token="a" * 64)
+    request = Mock(server=Mock(server_port=7432), wfile=BytesIO())
+    handler._send_unauthorized(request)
+    body = request.wfile.getvalue()
+    assert b"`halyard bridge`" not in body
+    assert b"`halyard dashboard --open`" in body
 
 
 def test_trust_model_docs_link_to_integrity_migrate_cli() -> None:

@@ -498,3 +498,17 @@ def test_backfill_error_logs_to_halyard_log_and_warns(
     log_content = halyard_log.read_text(encoding="utf-8")
     assert "backfill_window failed" in log_content
     assert "injected backfill failure" in log_content
+
+
+def test_flushed_append_releases_same_region(tmp_path):
+    from halyard.ai_log import locked_file
+
+    path = tmp_path / "time.timeclock"
+    path.write_text("start\n", encoding="utf-8")
+    with locked_file(path, "a") as clock:
+        assert clock.tell() == path.stat().st_size
+        clock.write("stop\n")
+        clock.flush()
+    with locked_file(path, "a") as clock:
+        clock.write("next\n")
+    assert path.read_text() == "start\nstop\nnext\n"

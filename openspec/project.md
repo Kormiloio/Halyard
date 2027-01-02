@@ -2243,6 +2243,14 @@ layers must read from this local source of truth; they do not replace it.
 
 ## Latest maintenance work
 
+- **v5.61 — Dependabot lockfile updates** — Switch Python updates to Dependabot's `uv` ecosystem and bump uv to 0.13.12 with a regenerated lock. 2,070 tests passing. v5.60 is reserved for the outcome-graph pilot follow-up. See `openspec/changes/v5.61-uv-lock-updates/`.
+
+- **v5.59 — Year rollover test fix** — Make the previous-month report fixture and the sync-status assertion independent of the calendar year. 2,070 tests passing. See `openspec/changes/v5.59-year-rollover-test-fix/`.
+
+- **v5.58 — Hub timer start recovery** — Reconcile delayed Hub starts and local fallback by request ID under the active timer lock. See `openspec/changes/v5.58-hub-timer-start-recovery/`.
+
+- **v5.57 — Dashboard architecture** — Separate dashboard HTTP handling, reporting, panel rendering and packaged scripts while keeping the existing offline interface. See `openspec/changes/v5.57-dashboard-architecture/`.
+
 - **v5.56 — Overview reporting consistency** — Use the selected range for Overview projects, outcomes and trends, and include remaining models as Other in both donuts. See `openspec/changes/v5.56-overview-reporting-consistency/`.
 
 - **v5.55 — Strict OpenSpec validation** — Normalize active change scenarios and run strict OpenSpec validation on pull requests and main. See `openspec/changes/v5.55-strict-openspec-validation/`.
@@ -2283,7 +2291,7 @@ layers must read from this local source of truth; they do not replace it.
 ## Deferred or gated
 
 - **v3.0 outcome graph** — code-complete (see roadmap entry 54). The only
-  outstanding item is the §7 design-partner validation run + public
+  outstanding item is the §7 [two-week design-partner pilot](../docs/outcome-graph-pilot.md) + public
   write-up, which is a GTM gate, not engineering work. v2.24 was the
   incremental step; v3.0 is the full graph — do not conflate them.
 - Org admin dashboards, SSO/RBAC, and hosted enterprise reporting wait until

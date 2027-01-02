@@ -50,6 +50,19 @@ jobs:
           cd /tmp/halyard-install-test/sample-project
           $VENV/bin/halyard init --no-interactive
 
+      - name: Smoke test — render the dashboard from the installed wheel
+        run: |
+          cd /tmp/halyard-install-test/sample-project
+          "$VENV/bin/python" - <<'PYTHON'
+          from pathlib import Path
+          from halyard.dashboard import render_dashboard
+
+          page = render_dashboard(Path.cwd())
+          assert 'data-panel="ov-kpis"' in page
+          assert page.count("<script>") == 8
+          assert "new EventSource(" in page and "__HUB_EVENTS_URL__" not in page
+          PYTHON
+
       - name: Smoke test — halyard invoice renders (templates packaged)
         run: |
           cd /tmp/halyard-install-test/sample-project

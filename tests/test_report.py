@@ -14,7 +14,7 @@ from halyard.cli import app
 runner = CliRunner()
 
 _THIS_MONTH = datetime.now()
-_LAST_MONTH = datetime(_THIS_MONTH.year, _THIS_MONTH.month - 1 if _THIS_MONTH.month > 1 else 12, 15)
+_LAST_MONTH = (_THIS_MONTH.replace(day=1) - timedelta(days=1)).replace(day=15)
 
 
 def _bounds(month: datetime) -> tuple[datetime, datetime]:

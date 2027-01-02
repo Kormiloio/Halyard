@@ -116,9 +116,10 @@ def test_invalid_request_id_cannot_stop_timer(timer, request_id):
     backfill.assert_not_called()
 
 
-def test_legacy_request_still_stops(timer):
+@pytest.mark.parametrize("identity", [{}, {"request_id": None}])
+def test_legacy_request_still_stops(timer, identity):
     project, active, hub, backfill = timer
-    response = _request_handler(hub, {"action": "stop", "project_dir": str(project)})
+    response = _request_handler(hub, {"action": "stop", "project_dir": str(project), **identity})
     assert response[0] == HTTPStatus.OK
     assert response[1]["was_running"] is True
     assert not active.exists()

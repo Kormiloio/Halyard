@@ -66,7 +66,9 @@ class StopResult:
     backfill_count: int = 0
 
 
-def write_active_timer(timeclock: Path, slug: str, started: str) -> None:
+def write_active_timer(
+    timeclock: Path, slug: str, started: str, *, request_id: str | None = None
+) -> None:
     """Write the active-timer state file atomically (tmp → rename).
 
     This helper is shared by start_timer and the CLI/dashboard start paths so
@@ -77,6 +79,8 @@ def write_active_timer(timeclock: Path, slug: str, started: str) -> None:
     from halyard.state_integrity import current_mode, write_trusted_state
 
     content = f"timeclock={timeclock}\nslug={slug}\nstarted={started}\ngeneration={uuid4().hex}\n"
+    if request_id is not None:
+        content += f"start_request_id={request_id}\n"
     # The active-timer file is global, but its integrity is governed by
     # the project that owns the timeclock. Resolve that mode explicitly
     # (current_mode() with no project_dir is always "off"), so a project
@@ -86,81 +90,44 @@ def write_active_timer(timeclock: Path, slug: str, started: str) -> None:
     write_trusted_state(_reports_mod._HALYARD_ACTIVE, content, mode=mode)
 
 
-def start_timer(project_dir: Path, slug: str, *, direct: bool = False) -> ActiveTimer:
-    """Start the timeclock for *slug* and write the active-timer state file.
-
-    Raises TimerAlreadyRunning if a timer is already active.
-    Writes the clock-in entry to ``project_dir/time.timeclock`` under flock.
-    Writes the active-timer state file atomically via write_active_timer().
-
-    The TimerAlreadyRunning check and the clock-in write are performed inside
-    the timeclock flock so concurrent start_timer calls are serialised: only
-    the first acquires the lock when no timer is active; the rest find the
-    active file already present and raise TimerAlreadyRunning.
-    """
+def start_timer(
+    project_dir: Path, slug: str, *, direct: bool = False, request_id: str | None = None
+) -> ActiveTimer:
+    """Start once across Hub delivery and local fallback, even after a timeout."""
+    legacy_confirmation = False
     if not direct:
-        hub_timer = _try_start_timer_via_hub(project_dir, slug)
+        from halyard.hub_client import read_state
+
+        request_id = uuid4().hex
+        hub_timer = _try_start_timer_via_hub(project_dir, slug, request_id)
         if hub_timer is not None:
             return hub_timer
-        # The hub returned an unknown outcome, not a refusal (a refusal is a
-        # 409, handled above). It commits before it responds, so "no answer"
-        # may mean the timer is already running because of *this* call.
-        adopted = _adopt_timer_committed_by_hub(slug)
-        if adopted is not None:
-            return adopted
+        # Only older Hubs need this probe. Its answer can already be stale
+        # when we get the file lock, so never let it override a recorded ID.
+        state = read_state()
+        legacy_confirmation = bool(state and state.get("project") == slug)
+
     with locked_file(_active_lock(), "a"):
-        return _start_timer_local(project_dir, slug)
-
-
-def _adopt_timer_committed_by_hub(slug: str) -> ActiveTimer | None:
-    """Recover a hub-started timer whose response was lost in transit.
-
-    ``hub_server._handle_timer_action`` writes the clock-in entry and
-    ``~/.halyard/active`` *before* it sends its response, so a dropped
-    connection (``ConnectionAbortedError`` out of ``_respond_json``) leaves a
-    committed timer behind while ``hub_client._request`` returns ``None`` —
-    the same ``None`` it returns when the hub was never reachable at all.
-    Falling straight through to ``_start_timer_local`` then finds the state
-    the hub just wrote and raises ``TimerAlreadyRunning``, telling the user
-    their successful start failed and advising them to stop the work they
-    just began.
-
-    Ask the hub what it actually did, on a fresh connection. Adopt only when
-    the hub is reachable *and* names our slug *and* the on-disk record
-    agrees; if the hub does not answer we return None and the caller falls
-    through unchanged, so a stale active file from a crashed run still
-    raises TimerAlreadyRunning rather than being silently adopted.
-    """
-    from halyard.hub_client import read_state
-
-    state = read_state()
-    if not state or state.get("project") != slug:
-        return None
-
-    # Report the timer's real age, not a reset clock — a wrong start time is
-    # harder to notice than a wrong error message, and it feeds billing.
-    active = _reports_mod.read_active_timer(prefer_hub=False)
-    if active is None or active.slug != slug:
-        return None
-    return active
-
-
-def _start_timer_local(project_dir: Path, slug: str) -> ActiveTimer:
-    timeclock = project_dir / "time.timeclock"
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-    with locked_file(timeclock, "a") as f:
-        # Re-check inside the lock so two concurrent callers cannot both pass
-        # the "no active timer" check and both write a clock-in entry.
+        timeclock = project_dir / "time.timeclock"
         active = _reports_mod.read_active_timer(prefer_hub=False)
         if active is not None:
+            same_request = request_id is not None and active.start_request_id == request_id
+            legacy = active.start_request_id is None and legacy_confirmation
+            if (
+                (same_request or legacy)
+                and active.slug == slug
+                and active.timeclock is not None
+                and active.timeclock.resolve() == timeclock.resolve()
+            ):
+                return active
             raise TimerAlreadyRunning(active.slug)
 
-        f.write(f"i {ts} {slug}\n")
-        # Atomic active-timer state file written while holding the lock
-        write_active_timer(timeclock, slug, ts)
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with locked_file(timeclock, "a") as f:
+            f.write(f"i {ts} {slug}\n")
+            write_active_timer(timeclock, slug, ts, request_id=request_id)
 
-    return ActiveTimer(slug=slug, timeclock=timeclock, started=ts, elapsed_minutes=0)
+    return ActiveTimer(slug=slug, timeclock=timeclock, started=ts, start_request_id=request_id)
 
 
 def _active_lock() -> Path:
@@ -217,10 +184,10 @@ def stop_timer(
     return StopResult(was_running=True, slug=slug, elapsed_seconds=elapsed, backfill_count=count)
 
 
-def _try_start_timer_via_hub(project_dir: Path, slug: str) -> ActiveTimer | None:
+def _try_start_timer_via_hub(project_dir: Path, slug: str, request_id: str) -> ActiveTimer | None:
     from halyard.hub_client import start_timer as hub_start_timer
 
-    result = hub_start_timer(project_dir, slug)
+    result = hub_start_timer(project_dir, slug, request_id=request_id)
     if result is None:
         return None
     if result.get("error") == "already_running":

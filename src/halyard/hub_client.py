@@ -166,11 +166,18 @@ def read_state() -> dict[str, Any] | None:
     return data if status == 200 else None
 
 
-def start_timer(project_dir: Path, project: str) -> dict[str, Any] | None:
+def start_timer(
+    project_dir: Path, project: str, *, request_id: str | None = None
+) -> dict[str, Any] | None:
     response = _request(
         "POST",
         "/v1/state/timer",
-        payload={"action": "start", "project": project, "project_dir": str(project_dir)},
+        payload={
+            "action": "start",
+            "project": project,
+            "project_dir": str(project_dir),
+            "request_id": request_id if request_id is not None else uuid4().hex,
+        },
         token=True,
     )
     if response is None:

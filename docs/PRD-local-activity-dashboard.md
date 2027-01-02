@@ -286,3 +286,12 @@ sorter — consistent with "a wrong sort is worse than no sort".
 Only interactive startup may print the authenticated launch URL. Redirected
 output must identify the port and explain how to obtain a URL explicitly.
 Concurrent dashboard, Hub and CLI startup must use a single private token.
+
+## v5.57 — Dashboard maintenance
+
+The refactor preserves the local CLI, embedded Hub, authenticated service
+access, aggregate and single-project views, panel IDs and saved layouts.
+Users can still switch usage windows independently of the Wake calendar.
+The initial view remains usable without JavaScript. Installed wheels
+must contain all scripts, CSS and templates for offline use. Refreshes
+must use current credentials without persisting them in packaged files.

@@ -215,3 +215,33 @@ def test_auto_timer_activity_hub_error_no_local_write(
 
     assert not auto_file.exists()
     assert tc.read_text(encoding="utf-8") == "; tc\n"
+
+
+def test_status_after_delayed_tcp_start(hub, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deliver the pending start after GET has sampled state, before fallback."""
+    from halyard import hub_client
+
+    _, port, project_dir, _ = hub
+    pending = []
+
+    def delay_start(method, path, *, payload=None, token):
+        if method == "POST":
+            pending.append(payload)
+            return None
+        snapshot = _get_state(port)
+        assert snapshot["project"] is None
+        assert _post_state_timer(port, pending.pop())[0] == 200
+        return 200, snapshot
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hub_client, "_request", delay_start)
+        timer = start_timer(project_dir, "acme:auth")
+
+    result = CliRunner().invoke(app, ["status", "--json"])
+    assert result.exit_code == 0
+    status = json.loads(result.output)
+    assert status["active"] is True
+    assert status["slug"] == timer.slug == _get_state(port)["project"]
+    assert status["started"] == timer.started
+    assert "start_request_id" not in status
+    assert (project_dir / "time.timeclock").read_text(encoding="utf-8").count("\ni ") == 1
